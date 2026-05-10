@@ -1,0 +1,439 @@
+"""可插拔沙箱后端架构
+
+灵感来源：DeepAgents v0.4 Pluggable Sandbox Support
+核心能力：支持 Modal、Daytona、Runloop 等远程沙箱，以及本地 Docker 沙箱
+"""
+from abc import ABC, abstractmethod
+from dataclasses import dataclass, field
+from typing import Any, Dict, List, Optional, Tuple
+
+import structlog
+
+logger = structlog.get_logger(__name__)
+
+
+@dataclass
+class SandboxFileResult:
+    """沙箱文件操作结果"""
+    path: str
+    content: Optional[bytes] = None
+    error: Optional[str] = None
+
+
+@dataclass
+class SandboxExecuteResult:
+    """沙箱执行结果"""
+    output: str
+    exit_code: int
+    truncated: bool = False
+    error: Optional[str] = None
+
+
+class BaseSandboxBackend(ABC):
+    """沙箱后端抽象基类
+
+    所有沙箱后端（Docker、Modal、Daytona、Runloop 等）必须实现此接口
+    """
+
+    @abstractmethod
+    async def execute(self, command: str, cwd: Optional[str] = None) -> SandboxExecuteResult:
+        """在沙箱中执行命令"""
+        ...
+
+    @abstractmethod
+    async def upload_files(self, files: List[Tuple[str, bytes]]) -> None:
+        """上传文件到沙箱"""
+        ...
+
+    @abstractmethod
+    async def download_files(self, paths: List[str]) -> List[SandboxFileResult]:
+        """从沙箱下载文件"""
+        ...
+
+    @abstractmethod
+    async def start(self) -> None:
+        """启动沙箱"""
+        ...
+
+    @abstractmethod
+    async def stop(self) -> None:
+        """停止沙箱"""
+        ...
+
+    @property
+    @abstractmethod
+    def sandbox_id(self) -> Optional[str]:
+        """沙箱唯一标识"""
+        ...
+
+    @property
+    @abstractmethod
+    def backend_name(self) -> str:
+        """后端名称"""
+        ...
+
+
+class LocalShellBackend(BaseSandboxBackend):
+    """本地 Shell 后端（默认，无隔离）"""
+
+    def __init__(self, working_dir: Optional[str] = None):
+        self._working_dir = working_dir
+        self._sandbox_id: Optional[str] = None
+        self._logger = logger.bind(component="LocalShellBackend")
+
+    @property
+    def sandbox_id(self) -> Optional[str]:
+        return self._sandbox_id
+
+    @property
+    def backend_name(self) -> str:
+        return "local_shell"
+
+    async def start(self) -> None:
+        import uuid
+        self._sandbox_id = f"local_{uuid.uuid4().hex[:8]}"
+        self._logger.info("本地 Shell 后端已启动", sandbox_id=self._sandbox_id)
+
+    async def stop(self) -> None:
+        self._logger.info("本地 Shell 后端已停止", sandbox_id=self._sandbox_id)
+        self._sandbox_id = None
+
+    async def execute(self, command: str, cwd: Optional[str] = None) -> SandboxExecuteResult:
+        import asyncio
+        work_dir = cwd or self._working_dir
+        try:
+            proc = await asyncio.create_subprocess_shell(
+                command,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.STDOUT,
+                cwd=work_dir,
+            )
+            stdout, _ = await proc.communicate()
+            return SandboxExecuteResult(
+                output=stdout.decode("utf-8", errors="replace"),
+                exit_code=proc.returncode or 0,
+            )
+        except Exception as e:
+            return SandboxExecuteResult(
+                output="",
+                exit_code=1,
+                error=str(e),
+            )
+
+    async def upload_files(self, files: List[Tuple[str, bytes]]) -> None:
+        import os
+        for path, content in files:
+            full_path = os.path.join(self._working_dir or ".", path) if not os.path.isabs(path) else path
+            os.makedirs(os.path.dirname(full_path), exist_ok=True)
+            with open(full_path, "wb") as f:
+                f.write(content)
+
+    async def download_files(self, paths: List[str]) -> List[SandboxFileResult]:
+        import os
+        results = []
+        for path in paths:
+            full_path = os.path.join(self._working_dir or ".", path) if not os.path.isabs(path) else path
+            try:
+                with open(full_path, "rb") as f:
+                    results.append(SandboxFileResult(path=path, content=f.read()))
+            except Exception as e:
+                results.append(SandboxFileResult(path=path, error=str(e)))
+        return results
+
+
+class ModalSandboxBackend(BaseSandboxBackend):
+    """Modal 远程沙箱后端
+
+    需要 pip install langchain-modal
+    """
+
+    def __init__(self, app_name: str = "agent-infra", setup_script: Optional[str] = None):
+        self._app_name = app_name
+        self._setup_script = setup_script
+        self._sandbox: Any = None
+        self._sandbox_id: Optional[str] = None
+        self._logger = logger.bind(component="ModalSandboxBackend")
+
+    @property
+    def sandbox_id(self) -> Optional[str]:
+        return self._sandbox_id
+
+    @property
+    def backend_name(self) -> str:
+        return "modal"
+
+    async def start(self) -> None:
+        try:
+            import modal
+            app = modal.App.lookup(self._app_name, create_if_missing=True)
+            self._sandbox = modal.Sandbox.create(app=app, timeout=300)
+            self._sandbox_id = self._sandbox.object_id
+            self._logger.info("Modal 沙箱已启动", sandbox_id=self._sandbox_id)
+        except ImportError:
+            self._logger.error("modal 库未安装，请运行 pip install modal")
+            raise
+        except Exception as e:
+            self._logger.error("Modal 沙箱启动失败", error=str(e))
+            raise
+
+    async def stop(self) -> None:
+        if self._sandbox:
+            try:
+                self._sandbox.terminate()
+            except Exception as e:
+                self._logger.warning("Modal 沙箱停止失败", error=str(e))
+            self._sandbox = None
+            self._sandbox_id = None
+
+    async def execute(self, command: str, cwd: Optional[str] = None) -> SandboxExecuteResult:
+        if not self._sandbox:
+            return SandboxExecuteResult(output="", exit_code=1, error="沙箱未启动")
+        try:
+            full_command = f"cd {cwd} && {command}" if cwd else command
+            result = self._sandbox.exec(full_command)
+            output = result.stdout.read() if result.stdout else ""
+            return SandboxExecuteResult(
+                output=output,
+                exit_code=result.exit_code or 0,
+            )
+        except Exception as e:
+            return SandboxExecuteResult(output="", exit_code=1, error=str(e))
+
+    async def upload_files(self, files: List[Tuple[str, bytes]]) -> None:
+        if not self._sandbox:
+            return
+        for path, content in files:
+            self._sandbox.upload_file(path, content)
+
+    async def download_files(self, paths: List[str]) -> List[SandboxFileResult]:
+        if not self._sandbox:
+            return [SandboxFileResult(path=p, error="沙箱未启动") for p in paths]
+        results = []
+        for path in paths:
+            try:
+                content = self._sandbox.download_file(path)
+                results.append(SandboxFileResult(path=path, content=content))
+            except Exception as e:
+                results.append(SandboxFileResult(path=path, error=str(e)))
+        return results
+
+
+class DaytonaSandboxBackend(BaseSandboxBackend):
+    """Daytona 远程沙箱后端
+
+    需要 pip install langchain-daytona
+    """
+
+    def __init__(self, api_key: Optional[str] = None):
+        self._api_key = api_key
+        self._sandbox: Any = None
+        self._sandbox_id: Optional[str] = None
+        self._logger = logger.bind(component="DaytonaSandboxBackend")
+
+    @property
+    def sandbox_id(self) -> Optional[str]:
+        return self._sandbox_id
+
+    @property
+    def backend_name(self) -> str:
+        return "daytona"
+
+    async def start(self) -> None:
+        try:
+            from daytona import Daytona
+            client = Daytona(api_key=self._api_key)
+            self._sandbox = client.create()
+            self._sandbox_id = self._sandbox.id
+            self._logger.info("Daytona 沙箱已启动", sandbox_id=self._sandbox_id)
+        except ImportError:
+            self._logger.error("daytona 库未安装，请运行 pip install langchain-daytona")
+            raise
+        except Exception as e:
+            self._logger.error("Daytona 沙箱启动失败", error=str(e))
+            raise
+
+    async def stop(self) -> None:
+        if self._sandbox:
+            try:
+                self._sandbox.stop()
+            except Exception as e:
+                self._logger.warning("Daytona 沙箱停止失败", error=str(e))
+            self._sandbox = None
+            self._sandbox_id = None
+
+    async def execute(self, command: str, cwd: Optional[str] = None) -> SandboxExecuteResult:
+        if not self._sandbox:
+            return SandboxExecuteResult(output="", exit_code=1, error="沙箱未启动")
+        try:
+            result = self._sandbox.process.execute_command(command, cwd=cwd)
+            return SandboxExecuteResult(
+                output=result.output or "",
+                exit_code=result.exit_code or 0,
+            )
+        except Exception as e:
+            return SandboxExecuteResult(output="", exit_code=1, error=str(e))
+
+    async def upload_files(self, files: List[Tuple[str, bytes]]) -> None:
+        if not self._sandbox:
+            return
+        for path, content in files:
+            self._sandbox.fs.upload_file(path, content)
+
+    async def download_files(self, paths: List[str]) -> List[SandboxFileResult]:
+        if not self._sandbox:
+            return [SandboxFileResult(path=p, error="沙箱未启动") for p in paths]
+        results = []
+        for path in paths:
+            try:
+                content = self._sandbox.fs.download_file(path)
+                results.append(SandboxFileResult(path=path, content=content))
+            except Exception as e:
+                results.append(SandboxFileResult(path=path, error=str(e)))
+        return results
+
+
+class RunloopSandboxBackend(BaseSandboxBackend):
+    """Runloop 远程沙箱后端
+
+    需要 pip install langchain-runloop
+    """
+
+    def __init__(self, api_key: Optional[str] = None, setup_script: Optional[str] = None):
+        self._api_key = api_key
+        self._setup_script = setup_script
+        self._devbox: Any = None
+        self._sandbox_id: Optional[str] = None
+        self._logger = logger.bind(component="RunloopSandboxBackend")
+
+    @property
+    def sandbox_id(self) -> Optional[str]:
+        return self._sandbox_id
+
+    @property
+    def backend_name(self) -> str:
+        return "runloop"
+
+    async def start(self) -> None:
+        try:
+            from runloop_api_client import RunloopSDK
+            client = RunloopSDK(bearer_token=self._api_key)
+            self._devbox = client.devbox.create()
+            self._sandbox_id = self._devbox.id
+            self._logger.info("Runloop 沙箱已启动", sandbox_id=self._sandbox_id)
+        except ImportError:
+            self._logger.error("runloop 库未安装，请运行 pip install langchain-runloop")
+            raise
+        except Exception as e:
+            self._logger.error("Runloop 沙箱启动失败", error=str(e))
+            raise
+
+    async def stop(self) -> None:
+        if self._devbox:
+            try:
+                self._devbox.stop()
+            except Exception as e:
+                self._logger.warning("Runloop 沙箱停止失败", error=str(e))
+            self._devbox = None
+            self._sandbox_id = None
+
+    async def execute(self, command: str, cwd: Optional[str] = None) -> SandboxExecuteResult:
+        if not self._devbox:
+            return SandboxExecuteResult(output="", exit_code=1, error="沙箱未启动")
+        try:
+            result = self._devbox.execute(command, cwd=cwd)
+            return SandboxExecuteResult(
+                output=result.stdout or "",
+                exit_code=result.exit_code or 0,
+            )
+        except Exception as e:
+            return SandboxExecuteResult(output="", exit_code=1, error=str(e))
+
+    async def upload_files(self, files: List[Tuple[str, bytes]]) -> None:
+        if not self._devbox:
+            return
+        for path, content in files:
+            self._devbox.upload_file(path, content)
+
+    async def download_files(self, paths: List[str]) -> List[SandboxFileResult]:
+        if not self._devbox:
+            return [SandboxFileResult(path=p, error="沙箱未启动") for p in paths]
+        results = []
+        for path in paths:
+            try:
+                content = self._devbox.download_file(path)
+                results.append(SandboxFileResult(path=path, content=content))
+            except Exception as e:
+                results.append(SandboxFileResult(path=path, error=str(e)))
+        return results
+
+
+class SandboxBackendFactory:
+    """沙箱后端工厂"""
+
+    _BACKENDS = {
+        "local": LocalShellBackend,
+        "docker": None,  # 使用已有的 DockerSandboxManager
+        "modal": ModalSandboxBackend,
+        "daytona": DaytonaSandboxBackend,
+        "runloop": RunloopSandboxBackend,
+    }
+
+    @classmethod
+    def create(cls, backend_type: str, **kwargs) -> BaseSandboxBackend:
+        """创建沙箱后端实例"""
+        if backend_type == "docker":
+            from agent_infra_infrastructure.compute.docker_sandbox import DockerSandboxManager
+            from agent_infra_infrastructure.models import ComputeConfig
+            config = kwargs.get("config", ComputeConfig())
+            return DockerSandboxAdapter(config)
+
+        backend_cls = cls._BACKENDS.get(backend_type)
+        if backend_cls is None:
+            raise ValueError(
+                f"未知的沙箱后端类型: {backend_type}，"
+                f"支持: {list(cls._BACKENDS.keys())}"
+            )
+        return backend_cls(**kwargs)
+
+    @classmethod
+    def available_backends(cls) -> List[str]:
+        """返回可用的后端列表"""
+        return list(cls._BACKENDS.keys())
+
+
+class DockerSandboxAdapter(BaseSandboxBackend):
+    """Docker 沙箱适配器，将现有 DockerSandboxManager 适配为 BaseSandboxBackend"""
+
+    def __init__(self, config: Any = None):
+        from agent_infra_infrastructure.compute.docker_sandbox import DockerSandboxManager
+        self._manager = DockerSandboxManager(config)
+        self._sandbox_id: Optional[str] = None
+        self._logger = logger.bind(component="DockerSandboxAdapter")
+
+    @property
+    def sandbox_id(self) -> Optional[str]:
+        return self._sandbox_id
+
+    @property
+    def backend_name(self) -> str:
+        return "docker"
+
+    async def start(self) -> None:
+        self._sandbox_id = await self._manager.create_sandbox()
+        self._logger.info("Docker 沙箱已启动", sandbox_id=self._sandbox_id)
+
+    async def stop(self) -> None:
+        if self._sandbox_id:
+            await self._manager.destroy_sandbox(self._sandbox_id)
+            self._sandbox_id = None
+
+    async def execute(self, command: str, cwd: Optional[str] = None) -> SandboxExecuteResult:
+        result = await self._manager.execute_code(command, language="bash")
+        return SandboxExecuteResult(output=result, exit_code=0)
+
+    async def upload_files(self, files: List[Tuple[str, bytes]]) -> None:
+        self._logger.warning("Docker 沙箱暂不支持文件上传")
+
+    async def download_files(self, paths: List[str]) -> List[SandboxFileResult]:
+        self._logger.warning("Docker 沙箱暂不支持文件下载")
+        return [SandboxFileResult(path=p, error="Docker 沙箱暂不支持文件下载") for p in paths]
