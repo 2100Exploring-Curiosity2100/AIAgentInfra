@@ -1,4 +1,4 @@
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import structlog
 
@@ -22,7 +22,7 @@ class ElasticsearchVectorStore(BaseVectorStore):
             raise ImportError("elasticsearch 未安装，请运行 pip install elasticsearch")
 
         self.config = config
-        client_kwargs: Dict[str, Any] = {}
+        client_kwargs: dict[str, Any] = {}
         if config.connection_url:
             client_kwargs["hosts"] = [config.connection_url]
         self._client = AsyncElasticsearch(**client_kwargs)
@@ -50,7 +50,9 @@ class ElasticsearchVectorStore(BaseVectorStore):
             }
             await self._client.indices.create(index=self._index_name, body=mapping)
 
-    async def upsert(self, id: str, vector: List[float], metadata: Optional[Dict[str, Any]] = None) -> None:
+    async def upsert(
+        self, id: str, vector: list[float], metadata: dict[str, Any] | None = None
+    ) -> None:
         """插入或更新向量到 Elasticsearch"""
         await self._ensure_index()
         doc = {
@@ -63,7 +65,7 @@ class ElasticsearchVectorStore(BaseVectorStore):
             body=doc,
         )
 
-    async def search(self, vector: List[float], top_k: int = 5) -> List[SearchResult]:
+    async def search(self, vector: list[float], top_k: int = 5) -> list[SearchResult]:
         """在 Elasticsearch 中搜索最相似的向量"""
         await self._ensure_index()
         query = {
@@ -80,7 +82,7 @@ class ElasticsearchVectorStore(BaseVectorStore):
         }
         response = await self._client.search(index=self._index_name, body=query)
 
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         for hit in response["hits"]["hits"]:
             results.append(SearchResult(
                 id=hit["_id"],
@@ -89,7 +91,7 @@ class ElasticsearchVectorStore(BaseVectorStore):
             ))
         return results
 
-    async def delete(self, ids: List[str]) -> None:
+    async def delete(self, ids: list[str]) -> None:
         """从 Elasticsearch 中删除指定 ID 的向量"""
         for doc_id in ids:
             await self._client.delete(index=self._index_name, id=doc_id)

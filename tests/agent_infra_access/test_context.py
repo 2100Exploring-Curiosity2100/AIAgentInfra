@@ -1,6 +1,5 @@
 """Context 模块测试用例"""
-import pytest
-from agent_infra_access.context.context import ExecutionContext, ContextData, ChannelType
+from agent_infra_access.context.context import ChannelType, ExecutionContext
 from agent_infra_access.context.injector import ContextInjector
 
 
@@ -30,7 +29,7 @@ class TestExecutionContext:
         )
         ctx.set_metadata("key1", "value1")
         ctx.set_metadata("key2", 123)
-        
+
         assert ctx.get_metadata("key1") == "value1"
         assert ctx.get_metadata("key2") == 123
         assert ctx.get_metadata("nonexistent", "default") == "default"
@@ -42,7 +41,7 @@ class TestExecutionContext:
             channel_type=ChannelType.SLACK,
         )
         ctx.set_tool_params({"param1": "value1", "param2": 456})
-        
+
         assert ctx.get_tool_param("param1") == "value1"
         assert ctx.get_tool_param("param2") == 456
         assert ctx.get_tool_param("nonexistent", "default") == "default"
@@ -55,7 +54,7 @@ class TestExecutionContext:
         )
         ctx.record_execution("test_tool", {"input": "data"}, {"output": "result"})
         ctx.record_execution("test_tool2", {"input": "data2"}, {"output": "result2"})
-        
+
         history = ctx.get_execution_history()
         assert len(history) == 2
         assert history[0]["tool_name"] == "test_tool"
@@ -69,7 +68,7 @@ class TestExecutionContext:
             user_id="user_001",
         )
         ctx.set_metadata("custom_key", "custom_value")
-        
+
         result = ctx.to_dict()
         assert result["session_id"] == "session_001"
         assert result["channel_type"] == "web_portal"
@@ -86,7 +85,7 @@ class TestExecutionContext:
             user_roles=["admin", "user"],
         )
         ctx.set_tool_params({"tool_param": "value"})
-        
+
         result = ctx.to_tool_context()
         assert result["session_id"] == "session_001"
         assert result["channel"] == "rest_api"
@@ -131,7 +130,7 @@ class TestContextInjector:
             user_roles=["admin"],
         )
         injector.register_context("session_001", ctx)
-        
+
         params = injector.inject_to_tool_params("session_001", "test_tool", {"param1": "value1"})
         assert params["param1"] == "value1"
         assert params["_channel"] == "slack"
@@ -155,7 +154,7 @@ class TestContextInjector:
             user_id="user_001",
         )
         injector.register_context("session_001", ctx)
-        
+
         result = injector.build_execution_dict("session_001")
         assert result["session_id"] == "session_001"
         assert result["channel"] == "web_portal"
@@ -175,7 +174,7 @@ class TestContextInjector:
         ctx2 = ExecutionContext(session_id="session_002", channel_type=ChannelType.REST_API)
         injector.register_context("session_001", ctx1)
         injector.register_context("session_002", ctx2)
-        
+
         injector.clear_all()
         assert injector.get_context("session_001") is None
         assert injector.get_context("session_002") is None

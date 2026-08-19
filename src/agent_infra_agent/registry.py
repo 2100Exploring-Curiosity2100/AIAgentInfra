@@ -1,4 +1,4 @@
-from typing import Any, Dict, List, Optional, Type
+from typing import Any
 
 import structlog
 
@@ -12,22 +12,24 @@ logger = structlog.get_logger(__name__)
 class AgentRegistry:
     """Agent 注册表，管理 Agent 类型的注册、查找和实例化"""
 
-    def __init__(self, settings: Optional[AgentSettings] = None, evolution_engine=None):
-        self._registry: Dict[AgentType, Type[BaseAgent]] = {}
-        self._instances: Dict[AgentType, BaseAgent] = {}
+    def __init__(self, settings: AgentSettings | None = None, evolution_engine=None):
+        self._registry: dict[AgentType, type[BaseAgent]] = {}
+        self._instances: dict[AgentType, BaseAgent] = {}
         self._settings = settings or AgentSettings()
         self._evolution_engine = evolution_engine
         self._logger = logger
 
-    def register(self, agent_class: Type[BaseAgent], agent_type: Optional[AgentType] = None) -> None:
+    def register(self, agent_class: type[BaseAgent], agent_type: AgentType | None = None) -> None:
         """注册 Agent 类到注册表"""
         atype = agent_type or agent_class.agent_type
         if atype in self._registry:
             self._logger.warning("Agent 类型已注册，将被覆盖", agent_type=atype.value)
         self._registry[atype] = agent_class
-        self._logger.info("注册 Agent 类型", agent_type=atype.value, agent_class=agent_class.__name__)
+        self._logger.info(
+            "注册 Agent 类型", agent_type=atype.value, agent_class=agent_class.__name__
+        )
 
-    def get(self, agent_type: AgentType) -> Optional[BaseAgent]:
+    def get(self, agent_type: AgentType) -> BaseAgent | None:
         """获取指定类型的 Agent 实例（单例模式）"""
         if agent_type not in self._registry:
             self._logger.warning("未注册的 Agent 类型", agent_type=agent_type.value)
@@ -36,17 +38,17 @@ class AgentRegistry:
             self._instances[agent_type] = self.create_agent(agent_type)
         return self._instances[agent_type]
 
-    def list(self) -> List[AgentType]:
+    def list(self) -> list[AgentType]:
         """列出所有已注册的 Agent 类型"""
         return list(self._registry.keys())
 
-    def create_agent(self, agent_type: AgentType, config: Optional[AgentConfig] = None) -> BaseAgent:
+    def create_agent(self, agent_type: AgentType, config: AgentConfig | None = None) -> BaseAgent:
         """工厂方法：创建指定类型的 Agent 实例"""
         if agent_type not in self._registry:
             raise ValueError(f"未注册的 Agent 类型: {agent_type.value}")
         agent_class = self._registry[agent_type]
         agent_config = config or AgentConfig(agent_type=agent_type)
-        kwargs: Dict[str, Any] = {"config": agent_config, "settings": self._settings}
+        kwargs: dict[str, Any] = {"config": agent_config, "settings": self._settings}
         if self._evolution_engine is not None:
             kwargs["evolution_engine"] = self._evolution_engine
         try:

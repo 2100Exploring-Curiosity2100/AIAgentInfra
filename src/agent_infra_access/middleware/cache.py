@@ -4,7 +4,7 @@
 """
 import hashlib
 import time
-from typing import Any, Dict, Optional, Set
+from typing import Any
 
 import structlog
 from fastapi import Request, Response
@@ -23,15 +23,15 @@ class CacheStrategy:
         self,
         default_ttl: int = 300,
         max_cache_size: int = 1000,
-        exclude_methods: Optional[Set[str]] = None,
-        exclude_paths: Optional[Set[str]] = None,
+        exclude_methods: set[str] | None = None,
+        exclude_paths: set[str] | None = None,
     ):
         self._default_ttl = default_ttl
         self._max_cache_size = max_cache_size
         self._exclude_methods = exclude_methods or {"POST", "PUT", "DELETE", "PATCH"}
         self._exclude_paths = exclude_paths or set()
-        self._cache: Dict[str, Dict[str, Any]] = {}
-        self._access_times: Dict[str, float] = {}
+        self._cache: dict[str, dict[str, Any]] = {}
+        self._access_times: dict[str, float] = {}
         self._logger = logger.bind(component="CacheStrategy")
 
     def should_cache(self, request: Request) -> bool:
@@ -65,16 +65,21 @@ class CacheStrategy:
 
         Returns:
             缓存键
+
+        注意：必须将租户标识（X-API-Key）纳入缓存键，否则不同密钥的请求会命中
+        同一份缓存，造成聊天历史等敏感数据跨租户泄漏。
         """
         key_parts = [
             request.method,
             request.url.path,
             str(request.query_params),
+            # 租户隔离：不同 API Key 使用不同缓存分区
+            request.headers.get("X-API-Key", ""),
         ]
         key_str = "|".join(key_parts)
         return hashlib.sha256(key_str.encode()).hexdigest()
 
-    def get(self, key: str) -> Optional[Dict[str, Any]]:
+    def get(self, key: str) -> dict[str, Any] | None:
         """获取缓存
 
         Args:
@@ -101,7 +106,7 @@ class CacheStrategy:
         self._logger.debug("缓存命中", key=key)
         return cache_entry
 
-    def set(self, key: str, response_data: Dict[str, Any], ttl: Optional[int] = None) -> None:
+    def set(self, key: str, response_data: dict[str, Any], ttl: int | None = None) -> None:
         """设置缓存
 
         Args:

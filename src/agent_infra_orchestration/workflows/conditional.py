@@ -1,9 +1,14 @@
-from langgraph.graph import END, START, StateGraph
-from pydantic import Field
 import time
 
+from langgraph.graph import END, START, StateGraph
+from pydantic import Field
+
 from agent_infra_orchestration.models import BaseWorkflowState
-from agent_infra_orchestration.observability import trace_function, increment_workflow_execution_counter, record_workflow_execution_duration
+from agent_infra_orchestration.observability import (
+    increment_workflow_execution_counter,
+    record_workflow_execution_duration,
+    trace_function,
+)
 
 
 class ConditionalState(BaseWorkflowState):
@@ -44,17 +49,17 @@ def create_conditional_workflow() -> StateGraph:
 
 def compile_conditional_workflow():
     workflow = create_conditional_workflow().compile()
-    
+
     # Wrap the workflow to add metrics
     original_invoke = workflow.invoke
-    
+
     def wrapped_invoke(*args, **kwargs):
         workflow_name = "conditional"
         start_time = time.time()
-        
+
         # Increment execution counter
         increment_workflow_execution_counter(workflow_name)
-        
+
         try:
             result = original_invoke(*args, **kwargs)
             return result
@@ -62,6 +67,6 @@ def compile_conditional_workflow():
             # Record execution duration
             duration_ms = (time.time() - start_time) * 1000
             record_workflow_execution_duration(workflow_name, duration_ms)
-    
+
     workflow.invoke = wrapped_invoke
     return workflow

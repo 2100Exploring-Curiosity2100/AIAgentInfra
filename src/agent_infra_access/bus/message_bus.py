@@ -2,7 +2,7 @@ import asyncio
 import uuid
 from collections import defaultdict
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import structlog
 from pydantic import BaseModel
@@ -15,7 +15,7 @@ class BusMessage(BaseModel):
     id: str = ""
     session_id: str = ""
     content: Any = None
-    metadata: Dict[str, Any] = {}
+    metadata: dict[str, Any] = {}
     priority: int = 0
     created_at: str = ""
 
@@ -36,7 +36,7 @@ class SessionMessageQueue:
     def __init__(self, session_id: str, max_size: int = 1000):
         self._session_id = session_id
         self._queue: asyncio.Queue = asyncio.Queue(maxsize=max_size)
-        self._peek_cache: Optional[BusMessage] = None
+        self._peek_cache: BusMessage | None = None
         self._logger = logger.bind(component="SessionMessageQueue", session_id=session_id)
 
     async def put(self, message: BusMessage) -> None:
@@ -53,7 +53,7 @@ class SessionMessageQueue:
         self._logger.debug("消息已出队", message_id=message.id)
         return message
 
-    async def peek(self) -> Optional[BusMessage]:
+    async def peek(self) -> BusMessage | None:
         """非阻塞查看下一条消息"""
         if self._peek_cache:
             return self._peek_cache
@@ -81,28 +81,31 @@ class MessageBus:
     """
 
     def __init__(self, max_queue_size: int = 1000):
-        self._queues: Dict[str, SessionMessageQueue] = {}
+        self._queues: dict[str, SessionMessageQueue] = {}
         self._max_queue_size = max_queue_size
         self._lock = asyncio.Lock()
-        self._subscribers: Dict[str, asyncio.Queue] = defaultdict(asyncio.Queue)
+        self._subscribers: dict[str, asyncio.Queue] = defaultdict(asyncio.Queue)
         self._logger = logger.bind(component="MessageBus")
 
     async def get_or_create_queue(self, session_id: str) -> SessionMessageQueue:
-        """获取或创建会话消息队列"""
-        if session_id not in self._queues:
-            async with self._lock:
-                if session_id not in self._queues:
-                    self._queues[session_id] = SessionMessageQueue(
-                        session_id=session_id,
-                        max_size=self._max_queue_size,
-                    )
-        return self._queues[session_id]
+        """获取或创建会话消息队列（快路径无锁，仅首建时加锁 + setdefault 原子写入）"""
+        queue = self._queues.get(session_id)
+        if queue is not None:
+            return queue
+        async with self._lock:
+            return self._queues.setdefault(
+                session_id,
+                SessionMessageQueue(
+                    session_id=session_id,
+                    max_size=self._max_queue_size,
+                ),
+            )
 
     async def publish(
         self,
         session_id: str,
         content: Any,
-        metadata: Optional[Dict[str, Any]] = None,
+        metadata: dict[str, Any] | None = None,
         priority: int = 0,
     ) -> BusMessage:
         """发布消息到指定会话"""
@@ -130,13 +133,13 @@ class MessageBus:
         self._logger.debug("消息已订阅", session_id=session_id, message_id=message.id)
         return message
 
-    async def peek(self, session_id: str) -> Optional[BusMessage]:
+    async def peek(self, session_id: str) -> BusMessage | None:
         """非阻塞查看会话消息"""
         if session_id not in self._queues:
             return None
         return await self._queues[session_id].peek()
 
-    def get_active_sessions(self) -> List[str]:
+    def get_active_sessions(self) -> list[str]:
         """获取所有活跃会话"""
         return list(self._queues.keys())
 

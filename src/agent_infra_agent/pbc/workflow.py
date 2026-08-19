@@ -1,12 +1,11 @@
-from typing import Any, Dict, List, Optional
+import asyncio
 
+import structlog
 from langgraph.graph import END, START, StateGraph
 from pydantic import Field
 
-import structlog
-
 from agent_infra_agent.config import AgentSettings
-from agent_infra_agent.models import PBCPlan, PBCTask, PBCTaskStatus
+from agent_infra_agent.models import PBCPlan, PBCTaskStatus
 from agent_infra_agent.pbc.builder import Builder
 from agent_infra_agent.pbc.critic import Critic
 from agent_infra_agent.pbc.planner import Planner
@@ -182,11 +181,21 @@ def create_pbc_workflow() -> StateGraph:
 class PBCWorkflow:
     """PBC 工作流，协调 Planner、Builder 和 Critic 完成任务"""
 
-    def __init__(self, settings: Optional[AgentSettings] = None):
+    def __init__(
+        self,
+        settings: AgentSettings | None = None,
+        recursion_limit: int = 150,
+        timeout_seconds: float | None = None,
+    ) -> None:
         self._settings = settings or AgentSettings()
         self._planner = Planner()
         self._builder = Builder()
         self._critic = Critic()
+        # 每个子任务最多经过 write_test/write_code/review/(fix+review)*3/complete 约 10 个超步，
+        # 默认 recursion_limit=25 不足以完成 3 个子任务，故默认递归上限提高到 150
+        self._recursion_limit = recursion_limit
+        # 可选的整体执行超时（秒），None 表示不启用
+        self._timeout_seconds = timeout_seconds
         self._logger = logger.bind(component="PBCWorkflow")
 
     async def execute(self, task_description: str) -> PBCPlan:
@@ -200,7 +209,16 @@ class PBCWorkflow:
         )
 
         workflow = create_pbc_workflow().compile()
-        result_dict = await workflow.ainvoke(initial_state)
+        config = {"recursion_limit": self._recursion_limit}
+        if self._timeout_seconds is not None:
+            # 金融级加固：为整个工作流设置超时，避免节点长时间无响应导致任务悬挂
+            # （用 asyncio.wait_for 而非 asyncio.timeout，兼容 Python 3.10）
+            result_dict = await asyncio.wait_for(
+                workflow.ainvoke(initial_state, config=config),
+                timeout=self._timeout_seconds,
+            )
+        else:
+            result_dict = await workflow.ainvoke(initial_state, config=config)
 
         # ainvoke 返回 dict，需要转换为 PBCPlan
         result = PBCPlan(

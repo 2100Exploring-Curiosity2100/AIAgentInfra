@@ -1,4 +1,5 @@
-from typing import Any, Dict, List, Optional
+import builtins
+from typing import Any
 
 import structlog
 
@@ -11,7 +12,7 @@ class ToolRegistry:
     """工具注册中心，管理所有工具的注册、查询和执行"""
 
     def __init__(self):
-        self._tools: Dict[str, BaseTool] = {}
+        self._tools: dict[str, BaseTool] = {}
 
     def register(self, tool: BaseTool) -> None:
         """注册工具"""
@@ -28,15 +29,15 @@ class ToolRegistry:
         else:
             logger.warning("工具不存在，无法注销", tool_name=name)
 
-    def get(self, name: str) -> Optional[BaseTool]:
+    def get(self, name: str) -> BaseTool | None:
         """获取工具"""
         return self._tools.get(name)
 
-    def list(self) -> List[str]:
+    def list(self) -> list[str]:
         """列出所有已注册的工具名称"""
         return list(self._tools.keys())
 
-    def list_definitions(self) -> List[Dict[str, Any]]:
+    def list_definitions(self) -> builtins.list[dict[str, Any]]:
         """列出所有工具的定义"""
         return [tool.get_definition().model_dump() for tool in self._tools.values()]
 

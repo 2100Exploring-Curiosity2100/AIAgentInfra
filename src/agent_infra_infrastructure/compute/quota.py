@@ -1,4 +1,3 @@
-from typing import Dict, Optional
 
 from pydantic import BaseModel, Field
 
@@ -13,9 +12,9 @@ class ResourceQuota(BaseModel):
 class QuotaManager:
     """资源配额管理器"""
 
-    def __init__(self, default_quota: Optional[ResourceQuota] = None) -> None:
+    def __init__(self, default_quota: ResourceQuota | None = None) -> None:
         self._default_quota = default_quota or ResourceQuota()
-        self._quotas: Dict[str, ResourceQuota] = {}
+        self._quotas: dict[str, ResourceQuota] = {}
 
     def set_quota(self, sandbox_id: str, quota: ResourceQuota) -> None:
         """为指定沙箱设置资源配额"""
@@ -39,6 +38,6 @@ class QuotaManager:
         """设置默认资源配额"""
         self._default_quota = quota
 
-    def list_quotas(self) -> Dict[str, ResourceQuota]:
+    def list_quotas(self) -> dict[str, ResourceQuota]:
         """列出所有资源配额"""
         return dict(self._quotas)

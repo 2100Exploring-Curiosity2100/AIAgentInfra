@@ -1,5 +1,5 @@
-from typing import Any, Dict, List, Optional
 from datetime import datetime, timezone
+from typing import Any
 
 import structlog
 
@@ -14,7 +14,7 @@ class SessionSearcher:
     """
 
     def __init__(self, max_records: int = 1000):
-        self._records: List[Dict[str, Any]] = []
+        self._records: list[dict[str, Any]] = []
         self._max_records = max_records
         self._logger = logger.bind(component="SessionSearcher")
 
@@ -23,7 +23,7 @@ class SessionSearcher:
         session_id: str,
         agent_id: str,
         messages_summary: str,
-        metadata: Optional[Dict[str, Any]] = None,
+        metadata: dict[str, Any] | None = None,
     ) -> None:
         """记录会话摘要"""
         record = {
@@ -44,9 +44,9 @@ class SessionSearcher:
     async def search(
         self,
         query: str,
-        agent_id: Optional[str] = None,
+        agent_id: str | None = None,
         limit: int = 5,
-    ) -> List[Dict[str, Any]]:
+    ) -> list[dict[str, Any]]:
         """搜索历史会话记录
 
         基于关键词匹配搜索会话摘要和元数据
@@ -83,14 +83,16 @@ class SessionSearcher:
         results.sort(key=lambda x: x["match_score"], reverse=True)
         return results[:limit]
 
-    async def get_recent(self, agent_id: Optional[str] = None, limit: int = 10) -> List[Dict[str, Any]]:
+    async def get_recent(
+        self, agent_id: str | None = None, limit: int = 10
+    ) -> list[dict[str, Any]]:
         """获取最近的会话记录"""
         records = self._records
         if agent_id:
             records = [r for r in records if r.get("agent_id") == agent_id]
         return records[-limit:]
 
-    def get_stats(self) -> Dict[str, Any]:
+    def get_stats(self) -> dict[str, Any]:
         """获取搜索统计信息"""
         return {
             "total_records": len(self._records),

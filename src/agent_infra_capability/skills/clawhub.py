@@ -1,5 +1,3 @@
-from typing import List, Optional
-
 import structlog
 
 from ..models import SkillDefinition, SkillSource
@@ -10,11 +8,15 @@ logger = structlog.get_logger(__name__)
 class ClawHubAdapter:
     """ClawHub适配器，从OpenClaw ClawHub获取技能（模拟HTTP客户端）"""
 
-    def __init__(self, api_url: str = "https://api.openclaw.dev/clawhub/v1", api_key: Optional[str] = None):
+    def __init__(
+        self,
+        api_url: str = "https://api.openclaw.dev/clawhub/v1",
+        api_key: str | None = None,
+    ):
         self._api_url = api_url
         self._api_key = api_key
 
-    async def search_skills(self, query: str) -> List[SkillDefinition]:
+    async def search_skills(self, query: str) -> list[SkillDefinition]:
         """搜索ClawHub上的技能（模拟实现）"""
         logger.info("搜索ClawHub技能", query=query)
         return [
@@ -28,7 +30,7 @@ class ClawHubAdapter:
             for i in range(3)
         ]
 
-    async def get_skill(self, name: str) -> Optional[SkillDefinition]:
+    async def get_skill(self, name: str) -> SkillDefinition | None:
         """获取指定技能的详情（模拟实现）"""
         logger.info("获取ClawHub技能详情", name=name)
         return SkillDefinition(
@@ -40,7 +42,7 @@ class ClawHubAdapter:
             tags=["clawhub"],
         )
 
-    async def download_skill(self, name: str, version: Optional[str] = None) -> Optional[SkillDefinition]:
+    async def download_skill(self, name: str, version: str | None = None) -> SkillDefinition | None:
         """下载技能（模拟实现）"""
         logger.info("下载ClawHub技能", name=name, version=version)
         skill = await self.get_skill(name)

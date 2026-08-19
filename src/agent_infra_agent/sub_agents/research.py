@@ -3,8 +3,6 @@ from typing import Any
 import structlog
 
 from agent_infra_agent.base import BaseAgent
-from agent_infra_agent.config import AgentSettings
-from agent_infra_agent.evolution.engine import EvolutionEngine
 from agent_infra_agent.models import AgentType, TaskDefinition
 
 logger = structlog.get_logger(__name__)
@@ -37,7 +35,11 @@ class ResearchAgent(BaseAgent):
         # 模拟信息检索
         search_results = [
             {"source": "知识库", "relevance": 0.95, "content": f"关于 '{description}' 的相关知识"},
-            {"source": "外部搜索", "relevance": 0.85, "content": f"关于 '{description}' 的外部信息"},
+            {
+                "source": "外部搜索",
+                "relevance": 0.85,
+                "content": f"关于 '{description}' 的外部信息",
+            },
         ]
 
         # 模拟分析
@@ -64,7 +66,11 @@ class ResearchAgent(BaseAgent):
         if self._evolution_engine:
             await self._evolution_engine.on_task_complete(
                 agent_id=self.agent_id,
-                task={"task_id": task.task_id, "description": description, "type": task.task_type.value},
+                task={
+                    "task_id": task.task_id,
+                    "description": description,
+                    "type": task.task_type.value,
+                },
                 result={"status": "completed", "output": str(report)[:200]},
                 feedback=input_data.get("feedback"),
             )
@@ -76,7 +82,10 @@ class ResearchAgent(BaseAgent):
         """DeepAgents 风格的任务分解工具"""
         from agent_infra_agent.models import TodoItem, TodoStatus
         steps = ["收集资料", "分析核心问题", "综合研究发现", "撰写研究报告"]
-        return [TodoItem(content=f"{step}：{task_description}", status=TodoStatus.PENDING) for step in steps]
+        return [
+            TodoItem(content=f"{step}：{task_description}", status=TodoStatus.PENDING)
+            for step in steps
+        ]
 
     async def delegate_task(self, task_type, description: str, input_data=None) -> Any:
         """子代理委派工具：将子任务委派给其他专业代理"""

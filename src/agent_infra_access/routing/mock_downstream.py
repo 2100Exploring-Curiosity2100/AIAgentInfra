@@ -1,10 +1,10 @@
 from typing import Any
 
-from .engine import DownstreamService
-from ..models import Message, MessageRole
-
 # Use the real OrchestrationService instead of mock
 from agent_infra_orchestration.access_integration import OrchestrationService
+
+from ..models import Message
+from .engine import DownstreamService
 
 
 class MockDownstreamService(DownstreamService):

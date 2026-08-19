@@ -1,6 +1,7 @@
 from abc import ABC, abstractmethod
 from enum import Enum
-from typing import Any, Dict, Optional
+from typing import Any
+
 from pydantic import BaseModel, Field
 
 
@@ -18,10 +19,10 @@ class PluginMetadata(BaseModel):
     version: str = Field(..., description="插件版本")
     description: str = Field(..., description="插件描述")
     plugin_type: PluginType = Field(..., description="插件类型")
-    author: Optional[str] = Field(None, description="插件作者")
-    dependencies: Dict[str, str] = Field(default_factory=dict, description="插件依赖")
-    config_schema: Optional[Dict[str, Any]] = Field(None, description="配置schema")
-    entry_point: Optional[str] = Field(None, description="入口点")
+    author: str | None = Field(None, description="插件作者")
+    dependencies: dict[str, str] = Field(default_factory=dict, description="插件依赖")
+    config_schema: dict[str, Any] | None = Field(None, description="配置schema")
+    entry_point: str | None = Field(None, description="入口点")
 
 
 class BasePlugin(ABC):
@@ -31,9 +32,9 @@ class BasePlugin(ABC):
     """
 
     def __init__(self):
-        self._metadata: Optional[PluginMetadata] = None
+        self._metadata: PluginMetadata | None = None
         self._enabled: bool = False
-        self._config: Dict[str, Any] = {}
+        self._config: dict[str, Any] = {}
 
     @property
     @abstractmethod
@@ -47,12 +48,12 @@ class BasePlugin(ABC):
         return self._enabled
 
     @property
-    def config(self) -> Dict[str, Any]:
+    def config(self) -> dict[str, Any]:
         """插件配置"""
         return self._config
 
     @abstractmethod
-    async def initialize(self, config: Dict[str, Any]) -> None:
+    async def initialize(self, config: dict[str, Any]) -> None:
         """初始化插件
 
         Args:
@@ -73,7 +74,7 @@ class BasePlugin(ABC):
         """禁用插件"""
         self._enabled = False
 
-    def update_config(self, config: Dict[str, Any]) -> None:
+    def update_config(self, config: dict[str, Any]) -> None:
         """更新插件配置
 
         Args:
@@ -81,7 +82,7 @@ class BasePlugin(ABC):
         """
         self._config.update(config)
 
-    def validate_config(self, config: Dict[str, Any]) -> bool:
+    def validate_config(self, config: dict[str, Any]) -> bool:
         """验证配置是否有效
 
         Args:

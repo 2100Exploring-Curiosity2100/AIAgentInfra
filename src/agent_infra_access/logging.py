@@ -32,7 +32,11 @@ def configure_logging(settings: Settings) -> None:
 
     handler = logging.StreamHandler(sys.stdout)
     formatter = structlog.stdlib.ProcessorFormatter(
-        processor=structlog.dev.ConsoleRenderer() if sys.stdin.isatty() else structlog.processors.JSONRenderer(),
+        processor=(
+            structlog.dev.ConsoleRenderer()
+            if sys.stdin.isatty()
+            else structlog.processors.JSONRenderer()
+        ),
         foreign_pre_chain=shared_processors,
     )
     handler.setFormatter(formatter)

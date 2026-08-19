@@ -1,4 +1,4 @@
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import structlog
 
@@ -12,27 +12,29 @@ class InMemoryVectorStore(BaseVectorStore):
 
     def __init__(self, dimension: int = 1536) -> None:
         self.dimension = dimension
-        self._vectors: Dict[str, List[float]] = {}
-        self._metadata: Dict[str, Dict[str, Any]] = {}
+        self._vectors: dict[str, list[float]] = {}
+        self._metadata: dict[str, dict[str, Any]] = {}
 
-    async def upsert(self, id: str, vector: List[float], metadata: Optional[Dict[str, Any]] = None) -> None:
+    async def upsert(
+        self, id: str, vector: list[float], metadata: dict[str, Any] | None = None
+    ) -> None:
         """插入或更新向量"""
         self._vectors[id] = vector
         self._metadata[id] = metadata or {}
 
-    async def search(self, vector: List[float], top_k: int = 5) -> List[SearchResult]:
+    async def search(self, vector: list[float], top_k: int = 5) -> list[SearchResult]:
         """搜索最相似的向量"""
         if not self._vectors:
             return []
 
-        scores: List[tuple] = []
+        scores: list[tuple] = []
         for doc_id, doc_vector in self._vectors.items():
             score = cosine_similarity(vector, doc_vector)
             scores.append((doc_id, score))
 
         scores.sort(key=lambda x: x[1], reverse=True)
 
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         for doc_id, score in scores[:top_k]:
             results.append(SearchResult(
                 id=doc_id,
@@ -41,7 +43,7 @@ class InMemoryVectorStore(BaseVectorStore):
             ))
         return results
 
-    async def delete(self, ids: List[str]) -> None:
+    async def delete(self, ids: list[str]) -> None:
         """删除指定 ID 的向量"""
         for doc_id in ids:
             self._vectors.pop(doc_id, None)

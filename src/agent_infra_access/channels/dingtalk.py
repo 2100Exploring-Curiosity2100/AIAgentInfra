@@ -1,10 +1,10 @@
 """钉钉渠道适配器"""
-from typing import Any, Dict, Optional
+from typing import Any
 
 import structlog
 
-from agent_infra_access.routing.engine import RoutingEngine
 from agent_infra_access.models import ChannelType
+from agent_infra_access.routing.engine import RoutingEngine
 
 logger = structlog.get_logger(__name__)
 
@@ -28,7 +28,7 @@ class DingTalkChannelAdapter:
         """停止钉钉适配器"""
         self._logger.info("钉钉适配器已停止")
 
-    async def handle_message(self, message_data: Dict[str, Any]) -> Dict[str, Any]:
+    async def handle_message(self, message_data: dict[str, Any]) -> dict[str, Any]:
         """处理钉钉消息
 
         Args:

@@ -1,0 +1,78 @@
+# Prometheus 告警规则：Agent 心跳 / LLM 错误率 / 工作流失败率 / P95 延迟 / 内存
+# 依赖 Prometheus Operator（kube-prometheus-stack）的 PrometheusRule CRD
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: agent-infra-alerts
+  namespace: agent-infra
+  labels:
+    app: agent-infra
+    # kube-prometheus-stack 默认按此标签发现规则，按集群实际配置调整
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: agent-infra.availability
+      rules:
+        # Agent 心跳超时率 > 5%：多 Agent 协作中心跳消息（MessageType.HEARTBEAT）超时占比
+        - alert: AgentHeartbeatTimeoutHigh
+          expr: |
+            sum(rate(agent_infra_agent_heartbeat_timeout_total[5m]))
+              / sum(rate(agent_infra_agent_heartbeat_total[5m])) > 0.05
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Agent 心跳超时率过高（> 5%）"
+            description: "近 5 分钟 Agent 心跳超时率为 {{ $value | humanizePercentage }}，可能存在僵尸 Agent 或调度阻塞"
+
+        # LLM 调用错误率 > 2%
+        - alert: LLMErrorRateHigh
+          expr: |
+            sum(rate(agent_infra_llm_requests_failed_total[5m]))
+              / sum(rate(agent_infra_llm_requests_total[5m])) > 0.02
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "LLM 调用错误率过高（> 2%）"
+            description: "近 5 分钟 LLM 错误率为 {{ $value | humanizePercentage }}，检查 Provider 可用性与熔断状态"
+
+        # 工作流失败率 > 1%
+        - alert: WorkflowFailureRateHigh
+          expr: |
+            sum(rate(agent_infra_workflow_failed_total[5m]))
+              / sum(rate(agent_infra_workflow_total[5m])) > 0.01
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "工作流失败率过高（> 1%）"
+            description: "近 5 分钟工作流失败率为 {{ $value | humanizePercentage }}，检查编排层日志与检查点状态"
+
+    - name: agent-infra.performance
+      rules:
+        # 请求 P95 延迟 > 5s
+        - alert: RequestP95LatencyHigh
+          expr: |
+            histogram_quantile(0.95,
+              sum(rate(agent_infra_request_duration_seconds_bucket[5m])) by (le)) > 5
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "请求 P95 延迟过高（> 5s）"
+            description: "近 5 分钟 P95 延迟为 {{ $value }}s，检查 LLM 限流/熔断与下游依赖"
+
+        # 容器内存使用率 > 80%（相对 limit）
+        - alert: ContainerMemoryUsageHigh
+          expr: |
+            max by (pod) (
+              container_memory_working_set_bytes{namespace="agent-infra", container="agent-infra"}
+                / on (pod) kube_pod_container_resource_limits{namespace="agent-infra", container="agent-infra", resource="memory"}
+            ) > 0.8
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "容器内存使用率过高（> 80%）"
+            description: "Pod {{ $labels.pod }} 内存使用率为 {{ $value | humanizePercentage }}，接近 limit 可能触发 OOMKill"

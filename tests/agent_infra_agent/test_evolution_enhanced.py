@@ -1,10 +1,9 @@
+
 import pytest
-from unittest.mock import AsyncMock
 
 try:
     from agent_infra_agent.evolution.engine import EvolutionEngine
     from agent_infra_agent.evolution.session_searcher import SessionSearcher
-    from agent_infra_agent.evolution.skill_refiner import SkillRefiner
     from agent_infra_agent.evolution.user_modeler import UserModeler
     from agent_infra_agent.evolution.user_profile_store import UserProfileStore
     EVOLUTION_AVAILABLE = True

@@ -1,5 +1,5 @@
 import json
-from typing import Any, Dict
+from typing import Any
 
 import structlog
 
@@ -9,7 +9,7 @@ logger = structlog.get_logger(__name__)
 class GrafanaConfig:
     """Grafana仪表盘配置生成器"""
 
-    def generate_dashboard(self, title: str = "AI Agent Infra - 能力层监控") -> Dict[str, Any]:
+    def generate_dashboard(self, title: str = "AI Agent Infra - 能力层监控") -> dict[str, Any]:
         """生成Grafana仪表盘JSON配置"""
         dashboard = {
             "dashboard": {
@@ -53,7 +53,7 @@ class GrafanaConfig:
         return json.dumps(config, indent=2, ensure_ascii=False)
 
     @staticmethod
-    def _create_counter_panel(title: str, metric: str, grid_pos: Dict[str, int]) -> Dict[str, Any]:
+    def _create_counter_panel(title: str, metric: str, grid_pos: dict[str, int]) -> dict[str, Any]:
         """创建计数器面板配置"""
         return {
             "title": title,

@@ -1,4 +1,4 @@
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import structlog
 
@@ -58,7 +58,9 @@ class MilvusVectorStore(BaseVectorStore):
                 schema=schema,
             )
 
-    async def upsert(self, id: str, vector: List[float], metadata: Optional[Dict[str, Any]] = None) -> None:
+    async def upsert(
+        self, id: str, vector: list[float], metadata: dict[str, Any] | None = None
+    ) -> None:
         """插入或更新向量到 Milvus"""
         if self._collection is None:
             return
@@ -68,7 +70,7 @@ class MilvusVectorStore(BaseVectorStore):
             [metadata or {}],
         ])
 
-    async def search(self, vector: List[float], top_k: int = 5) -> List[SearchResult]:
+    async def search(self, vector: list[float], top_k: int = 5) -> list[SearchResult]:
         """在 Milvus 中搜索最相似的向量"""
         if self._collection is None:
             return []
@@ -82,7 +84,7 @@ class MilvusVectorStore(BaseVectorStore):
             output_fields=["metadata"],
         )
 
-        search_results: List[SearchResult] = []
+        search_results: list[SearchResult] = []
         if results and len(results) > 0:
             for hit in results[0]:
                 search_results.append(SearchResult(
@@ -92,7 +94,7 @@ class MilvusVectorStore(BaseVectorStore):
                 ))
         return search_results
 
-    async def delete(self, ids: List[str]) -> None:
+    async def delete(self, ids: list[str]) -> None:
         """从 Milvus 中删除指定 ID 的向量"""
         if self._collection is None:
             return

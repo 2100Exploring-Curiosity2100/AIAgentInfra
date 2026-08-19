@@ -1,9 +1,9 @@
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import structlog
 
-from .base import BaseTool
 from ..models import ToolParameter
+from .base import BaseTool
 
 logger = structlog.get_logger(__name__)
 
@@ -15,8 +15,8 @@ class MCPToolAdapter(BaseTool):
         self,
         tool_name: str,
         tool_description: str,
-        tool_parameters: Optional[List[ToolParameter]] = None,
-        tool_config: Optional[Dict[str, Any]] = None,
+        tool_parameters: list[ToolParameter] | None = None,
+        tool_config: dict[str, Any] | None = None,
     ):
         self._tool_name = tool_name
         self._tool_description = tool_description
@@ -33,7 +33,7 @@ class MCPToolAdapter(BaseTool):
         return self._tool_description
 
     @property
-    def parameters(self) -> List[ToolParameter]:
+    def parameters(self) -> list[ToolParameter]:
         return self._tool_parameters
 
     async def execute(self, **kwargs) -> Any:
@@ -47,7 +47,7 @@ class MCPToolAdapter(BaseTool):
         }
 
 
-def register_mcp_tool(tool_config: Dict[str, Any]) -> MCPToolAdapter:
+def register_mcp_tool(tool_config: dict[str, Any]) -> MCPToolAdapter:
     """根据配置动态创建MCP工具适配器实例"""
     name = tool_config.get("name", "unknown_mcp_tool")
     description = tool_config.get("description", "MCP工具")

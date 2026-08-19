@@ -1,4 +1,3 @@
-import pytest
 
 from agent_infra_infrastructure.models import (
     ComputeConfig,

@@ -1,15 +1,13 @@
-from typing import Dict, Type
 
+from ..models import ChannelType
 from .base import BaseConverter
-from .web_portal import WebPortalConverter
+from .cli import CLIConverter
+from .discord import DiscordConverter
 from .rest_api import RestAPIConverter
 from .slack import SlackConverter
-from .discord import DiscordConverter
-from .cli import CLIConverter
-from ..models import ChannelType
+from .web_portal import WebPortalConverter
 
-
-_converters: Dict[ChannelType, Type[BaseConverter]] = {
+_converters: dict[ChannelType, type[BaseConverter]] = {
     ChannelType.WEB_PORTAL: WebPortalConverter,
     ChannelType.REST_API: RestAPIConverter,
     ChannelType.SLACK: SlackConverter,

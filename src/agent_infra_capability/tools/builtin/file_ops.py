@@ -1,7 +1,7 @@
-from typing import Any, List
+from typing import Any
 
-from ..base import BaseTool
 from ...models import ToolParameter
+from ..base import BaseTool
 
 
 class FileReadTool(BaseTool):
@@ -16,17 +16,19 @@ class FileReadTool(BaseTool):
         return "读取指定文件的内容"
 
     @property
-    def parameters(self) -> List[ToolParameter]:
+    def parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter(name="path", type="str", description="文件路径", required=True),
-            ToolParameter(name="encoding", type="str", description="文件编码", required=False, default="utf-8"),
+            ToolParameter(
+                name="encoding", type="str", description="文件编码", required=False, default="utf-8"
+            ),
         ]
 
     async def execute(self, **kwargs) -> Any:
         path = kwargs.get("path")
         encoding = kwargs.get("encoding", "utf-8")
         try:
-            with open(path, "r", encoding=encoding) as f:
+            with open(path, encoding=encoding) as f:
                 return f.read()
         except FileNotFoundError:
             return f"错误：文件不存在 - {path}"
@@ -46,12 +48,16 @@ class FileWriteTool(BaseTool):
         return "将内容写入指定文件"
 
     @property
-    def parameters(self) -> List[ToolParameter]:
+    def parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter(name="path", type="str", description="文件路径", required=True),
             ToolParameter(name="content", type="str", description="写入内容", required=True),
-            ToolParameter(name="encoding", type="str", description="文件编码", required=False, default="utf-8"),
-            ToolParameter(name="mode", type="str", description="写入模式（w/a）", required=False, default="w"),
+            ToolParameter(
+                name="encoding", type="str", description="文件编码", required=False, default="utf-8"
+            ),
+            ToolParameter(
+                name="mode", type="str", description="写入模式（w/a）", required=False, default="w"
+            ),
         ]
 
     async def execute(self, **kwargs) -> Any:

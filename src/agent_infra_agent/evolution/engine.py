@@ -1,4 +1,4 @@
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import structlog
 
@@ -16,7 +16,7 @@ logger = structlog.get_logger(__name__)
 class EvolutionEngine:
     """进化引擎，协调学习循环、技能精炼和用户建模"""
 
-    def __init__(self, settings: Optional[AgentSettings] = None):
+    def __init__(self, settings: AgentSettings | None = None):
         self._settings = settings or AgentSettings()
         self._experience_store = ExperienceStore(
             max_experiences=self._settings.EVOLUTION_MAX_EXPERIENCES
@@ -37,9 +37,9 @@ class EvolutionEngine:
     async def on_task_complete(
         self,
         agent_id: str,
-        task: Dict[str, Any],
-        result: Dict[str, Any],
-        feedback: Optional[Dict[str, Any]] = None,
+        task: dict[str, Any],
+        result: dict[str, Any],
+        feedback: dict[str, Any] | None = None,
     ) -> None:
         """任务完成后的回调，触发学习和精炼"""
         # 记录经验
@@ -77,13 +77,13 @@ class EvolutionEngine:
 
         self._logger.debug("任务完成回调处理完毕", agent_id=agent_id)
 
-    async def on_user_interaction(self, user_id: str, interaction_data: Dict[str, Any]) -> None:
+    async def on_user_interaction(self, user_id: str, interaction_data: dict[str, Any]) -> None:
         """用户交互后的回调，更新用户画像"""
         await self._user_profile_store.update(user_id, interaction_data)
         self._stats["user_profiles_built"] += 1
         self._logger.debug("用户交互回调处理完毕", user_id=user_id)
 
-    async def get_evolution_stats(self) -> Dict[str, Any]:
+    async def get_evolution_stats(self) -> dict[str, Any]:
         """获取进化统计信息"""
         return {
             **self._stats,
@@ -92,7 +92,7 @@ class EvolutionEngine:
             "session_searcher": self._session_searcher.get_stats(),
         }
 
-    async def get_relevant_skills(self, task_description: str) -> List[Dict[str, Any]]:
+    async def get_relevant_skills(self, task_description: str) -> list[dict[str, Any]]:
         """技能提醒：根据任务描述查找相关技能
 
         Hermes 风格的 skill nudge 机制，
@@ -134,13 +134,18 @@ class EvolutionEngine:
                     "name": skill.get("name", skill_id),
                     "description": skill.get("description", ""),
                     "match_score": match_score,
-                    "suggestion": f"建议使用技能 '{skill.get('name', skill_id)}'：{skill.get('description', '无描述')}",
+                    "suggestion": (
+                        f"建议使用技能 '{skill.get('name', skill_id)}'："
+                        f"{skill.get('description', '无描述')}"
+                    ),
                 })
 
         # 按匹配度排序
         relevant.sort(key=lambda x: x["match_score"], reverse=True)
         return relevant[:5]
 
-    async def search_sessions(self, query: str, agent_id: Optional[str] = None, limit: int = 5) -> List[Dict[str, Any]]:
+    async def search_sessions(
+        self, query: str, agent_id: str | None = None, limit: int = 5
+    ) -> list[dict[str, Any]]:
         """搜索历史会话记录"""
         return await self._session_searcher.search(query, agent_id=agent_id, limit=limit)

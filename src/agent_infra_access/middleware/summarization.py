@@ -1,9 +1,13 @@
 """对话历史智能摘要中间件
 
-灵感来源：DeepAgents v0.4 Smarter Conversation History Summarization
+灵感来源：DeepAgents v0.7.0 Smarter Conversation History Summarization
 核心能力：在上下文溢出前自动压缩对话历史，保留关键信息
+
+上游演进参考（v0.4 → v0.7.0）：
+- v0.4.0：摘要时机移至模型节点，支持 ContextOverflowError 触发
+- v0.7.0：允许覆盖默认中间件实例（如自定义 SummarizationMiddleware），
+  默认提示词精简使单轮输入 token 由 5395 降至 1895
 """
-from typing import Any, Dict, List, Optional
 
 import structlog
 
@@ -22,7 +26,7 @@ class SummaryBackend:
         """保存摘要"""
         raise NotImplementedError
 
-    async def load_summary(self, session_id: str) -> Optional[str]:
+    async def load_summary(self, session_id: str) -> str | None:
         """加载摘要"""
         raise NotImplementedError
 
@@ -35,12 +39,12 @@ class InMemorySummaryBackend(SummaryBackend):
     """内存摘要后端"""
 
     def __init__(self):
-        self._summaries: Dict[str, str] = {}
+        self._summaries: dict[str, str] = {}
 
     async def save_summary(self, session_id: str, summary: str) -> None:
         self._summaries[session_id] = summary
 
-    async def load_summary(self, session_id: str) -> Optional[str]:
+    async def load_summary(self, session_id: str) -> str | None:
         return self._summaries.get(session_id)
 
     async def clear_summary(self, session_id: str) -> None:
@@ -62,7 +66,7 @@ class ConversationSummarizer:
         max_recent_turns: int = 10,
         max_summary_chars: int = 2000,
         compression_threshold: float = 0.8,
-        backend: Optional[SummaryBackend] = None,
+        backend: SummaryBackend | None = None,
     ):
         self._max_recent_turns = max_recent_turns
         self._max_summary_chars = max_summary_chars
@@ -70,7 +74,7 @@ class ConversationSummarizer:
         self._backend = backend or InMemorySummaryBackend()
         self._logger = logger.bind(component="ConversationSummarizer")
 
-    async def should_compress(self, messages: List[Message], max_context: int = 100) -> bool:
+    async def should_compress(self, messages: list[Message], max_context: int = 100) -> bool:
         """判断是否需要压缩对话历史"""
         if len(messages) <= self._max_recent_turns:
             return False
@@ -82,8 +86,8 @@ class ConversationSummarizer:
     async def compress(
         self,
         session_id: str,
-        messages: List[Message],
-    ) -> List[Message]:
+        messages: list[Message],
+    ) -> list[Message]:
         """压缩对话历史
 
         保留最近 N 轮完整对话，将旧对话压缩为摘要
@@ -118,8 +122,8 @@ class ConversationSummarizer:
 
     async def _generate_summary(
         self,
-        messages: List[Message],
-        existing_summary: Optional[str] = None,
+        messages: list[Message],
+        existing_summary: str | None = None,
     ) -> str:
         """生成对话摘要
 
@@ -166,7 +170,7 @@ class ConversationSummarizer:
 
         return summary
 
-    async def get_summary(self, session_id: str) -> Optional[str]:
+    async def get_summary(self, session_id: str) -> str | None:
         """获取会话摘要"""
         return await self._backend.load_summary(session_id)
 
@@ -183,7 +187,7 @@ class SummarizationMiddleware:
 
     def __init__(
         self,
-        summarizer: Optional[ConversationSummarizer] = None,
+        summarizer: ConversationSummarizer | None = None,
         max_context_messages: int = 100,
     ):
         self._summarizer = summarizer or ConversationSummarizer()
@@ -193,8 +197,8 @@ class SummarizationMiddleware:
     async def process_messages(
         self,
         session_id: str,
-        messages: List[Message],
-    ) -> List[Message]:
+        messages: list[Message],
+    ) -> list[Message]:
         """处理消息列表，必要时压缩"""
         if await self._summarizer.should_compress(messages, self._max_context_messages):
             return await self._summarizer.compress(session_id, messages)

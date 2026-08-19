@@ -1,11 +1,8 @@
 import pytest
 
-from agent_infra_agent.base import BaseAgent
 from agent_infra_agent.config import AgentSettings
 from agent_infra_agent.models import (
     AgentConfig,
-    AgentContext,
-    AgentResult,
     AgentStatus,
     AgentType,
     PBCTaskStatus,
@@ -13,9 +10,7 @@ from agent_infra_agent.models import (
 )
 from agent_infra_agent.registry import AgentRegistry
 from agent_infra_agent.sub_agents.code_agent import CodeAgent
-from agent_infra_agent.sub_agents.data import DataAgent
 from agent_infra_agent.sub_agents.dispatcher import SubAgentDispatcher
-from agent_infra_agent.sub_agents.ops import OpsAgent
 from agent_infra_agent.sub_agents.research import ResearchAgent
 
 
@@ -265,8 +260,8 @@ class TestPBCWorkflow:
 
     @pytest.mark.asyncio
     async def test_pbc_builder(self):
-        from agent_infra_agent.pbc.builder import Builder
         from agent_infra_agent.models import PBCTask
+        from agent_infra_agent.pbc.builder import Builder
 
         builder = Builder()
         subtask = PBCTask(description="实现核心功能")
@@ -284,8 +279,8 @@ class TestPBCWorkflow:
 
     @pytest.mark.asyncio
     async def test_pbc_critic(self):
-        from agent_infra_agent.pbc.critic import Critic
         from agent_infra_agent.models import PBCTask
+        from agent_infra_agent.pbc.critic import Critic
 
         critic = Critic()
         subtask = PBCTask(

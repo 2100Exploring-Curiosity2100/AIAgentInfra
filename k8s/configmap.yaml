@@ -1,0 +1,22 @@
+# 应用配置（非敏感项）。密钥类配置请使用 Secret（如 agent-infra-secrets）注入。
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: agent-infra-config
+  namespace: agent-infra
+  labels:
+    app: agent-infra
+data:
+  LOG_LEVEL: "INFO"
+  SERVICE_NAME: "agent-infra-access"
+  REDIS_URL: "redis://redis:6379"
+  POSTGRES_URL: "postgresql://agent:agent-secret@postgres:5432/agentinfra"
+  # 图数据库（可选，需部署 neo4j 服务）
+  GRAPH_DB_URL: "bolt://neo4j:7687"
+  # Langfuse 可观测性（可选）
+  LANGFUSE_HOST: "http://langfuse:3000"
+  # Agent 特性开关
+  AGENT_KANBAN_ENABLED: "true"
+  AGENT_GOAL_ENABLED: "true"
+  AGENT_ACTIVE_MEMORY_ENABLED: "true"
+  AGENT_SANDBOX_BACKEND: "docker"

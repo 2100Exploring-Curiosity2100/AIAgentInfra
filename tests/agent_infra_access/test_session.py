@@ -1,14 +1,12 @@
-import pytest
-from uuid import UUID, uuid4
-from datetime import datetime, timedelta
+from uuid import uuid4
 
-from agent_infra_access.models import Session, User, ChannelType
-from agent_infra_access.session.store import (
-    SessionStore,
-    InMemorySessionStore,
-    RedisSessionStore,
-)
+import pytest
+
+from agent_infra_access.models import ChannelType, Session, User
 from agent_infra_access.session.manager import SessionManager
+from agent_infra_access.session.store import (
+    InMemorySessionStore,
+)
 
 
 @pytest.fixture

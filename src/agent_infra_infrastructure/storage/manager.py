@@ -1,4 +1,4 @@
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import structlog
 
@@ -15,8 +15,8 @@ class StorageManager:
 
     def __init__(self, config: StorageConfig) -> None:
         self.config = config
-        self._relational: Optional[BaseRelationalStore] = None
-        self._cache: Optional[BaseCacheStore] = None
+        self._relational: BaseRelationalStore | None = None
+        self._cache: BaseCacheStore | None = None
 
     async def initialize(self) -> None:
         """初始化所有存储连接"""
@@ -43,44 +43,48 @@ class StorageManager:
             logger.info("已关闭 Redis 缓存")
 
     @property
-    def relational(self) -> Optional[BaseRelationalStore]:
+    def relational(self) -> BaseRelationalStore | None:
         """获取关系型数据库存储"""
         return self._relational
 
     @property
-    def cache(self) -> Optional[BaseCacheStore]:
+    def cache(self) -> BaseCacheStore | None:
         """获取缓存存储"""
         return self._cache
 
-    async def execute(self, query: str, params: Optional[Dict[str, Any]] = None) -> None:
+    async def execute(self, query: str, params: dict[str, Any] | None = None) -> None:
         """执行 SQL 语句"""
         if self._relational:
             await self._relational.execute(query, params)
         else:
             logger.warning("关系型数据库未配置，跳过执行")
 
-    async def fetch_one(self, query: str, params: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
+    async def fetch_one(
+        self, query: str, params: dict[str, Any] | None = None
+    ) -> dict[str, Any] | None:
         """查询单条记录"""
         if self._relational:
             return await self._relational.fetch_one(query, params)
         logger.warning("关系型数据库未配置，返回 None")
         return None
 
-    async def fetch_all(self, query: str, params: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
+    async def fetch_all(
+        self, query: str, params: dict[str, Any] | None = None
+    ) -> list[dict[str, Any]]:
         """查询多条记录"""
         if self._relational:
             return await self._relational.fetch_all(query, params)
         logger.warning("关系型数据库未配置，返回空列表")
         return []
 
-    async def cache_get(self, key: str) -> Optional[str]:
+    async def cache_get(self, key: str) -> str | None:
         """获取缓存值"""
         if self._cache:
             return await self._cache.get(key)
         logger.warning("缓存未配置，返回 None")
         return None
 
-    async def cache_set(self, key: str, value: str, ttl: Optional[int] = None) -> None:
+    async def cache_set(self, key: str, value: str, ttl: int | None = None) -> None:
         """设置缓存值"""
         if self._cache:
             await self._cache.set(key, value, ttl)

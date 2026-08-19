@@ -1,8 +1,7 @@
-import pytest
 from uuid import uuid4
 
-from src.agent_infra_access.converters.discord import DiscordMessage, DiscordConverter
-from src.agent_infra_access.models import User, MessageRole, ChannelType, Message
+from src.agent_infra_access.converters.discord import DiscordConverter, DiscordMessage
+from src.agent_infra_access.models import Message, MessageRole, User
 
 
 class TestDiscordConverter:

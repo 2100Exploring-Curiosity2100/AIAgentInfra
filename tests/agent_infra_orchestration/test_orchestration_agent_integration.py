@@ -1,4 +1,3 @@
-import asyncio
 import json
 from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
@@ -7,8 +6,7 @@ import pytest
 
 from agent_infra_access.models import Message, MessageRole
 from agent_infra_orchestration.access_integration import OrchestrationService
-from agent_infra_orchestration.coordinator.planner import TaskPlanner, TaskPlan, SubTask, TaskStatus
-
+from agent_infra_orchestration.coordinator.planner import TaskPlan, TaskPlanner, TaskStatus
 
 # ============================================================
 # OrchestrationService 测试
@@ -83,7 +81,11 @@ class TestOrchestrationServiceAgentLayer:
         mock_result.task_id = "task_123"
         mock_result.duration_ms = 100
 
-        with patch.object(OrchestrationService, '__init__', lambda self, **kwargs: _init_service_with_mock(self, mock_result, **kwargs)):
+        with patch.object(
+            OrchestrationService,
+            '__init__',
+            lambda self, **kwargs: _init_service_with_mock(self, mock_result, **kwargs),
+        ):
             service = OrchestrationService(use_agent_layer=True)
             message = make_message("普通问题", session_id=test_session_id)
 
@@ -273,7 +275,10 @@ class TestTaskPlannerLLMDecomposition:
     @pytest.mark.asyncio
     async def test_decompose_with_llm_markdown_wrapped(self):
         """LLM 返回被 markdown 代码块包裹时应正确解析"""
-        llm_response = '```json\n{"subtasks": [{"id": "step1", "description": "步骤1", "dependencies": []}]}\n```'
+        llm_response = (
+            '```json\n{"subtasks": [{"id": "step1", '
+            '"description": "步骤1", "dependencies": []}]}\n```'
+        )
         mock_router = MagicMock()
         mock_router.generate = AsyncMock(return_value=llm_response)
 
@@ -374,7 +379,6 @@ class TestTaskPlannerExistingMethods:
 def _init_service_with_mock(self, mock_result, use_agent_layer=True):
     """初始化 OrchestrationService 并注入 mock dispatcher"""
     from agent_infra_orchestration.workflows.simple_linear import create_simple_linear_workflow
-    from agent_infra_agent.models import AgentType
 
     self._use_agent_layer = use_agent_layer
     self._workflow = create_simple_linear_workflow().compile()

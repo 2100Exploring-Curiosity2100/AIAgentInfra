@@ -1,0 +1,66 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agent-infra
+  namespace: agent-infra
+  labels:
+    app: agent-infra
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: agent-infra
+  template:
+    metadata:
+      labels:
+        app: agent-infra
+    spec:
+      containers:
+        - name: agent-infra
+          # 由 CD 流水线替换为具体 tag，如 ghcr.io/<org>/agent-infra:v0.2.0
+          image: ghcr.io/OWNER/agent-infra:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8000
+          # 非敏感配置统一从 ConfigMap 注入
+          envFrom:
+            - configMapRef:
+                name: agent-infra-config
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          # 存活探针：进程僵死时重启容器（只判断进程是否存活，不依赖外部依赖）
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          # 就绪探针：集成管理器初始化完成、核心依赖可用后才接流
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          # 启动探针：初始化较慢时避免被 liveness 误杀
+          startupProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 12
+          # 多副本会话共享：replicas>1 时必须配置 SESSION_STORE=redis 与 REDIS_URL
+          # （REDIS_URL 属敏感信息，建议放入 Secret 而非 ConfigMap）
+          # 单副本默认内存存储即可。

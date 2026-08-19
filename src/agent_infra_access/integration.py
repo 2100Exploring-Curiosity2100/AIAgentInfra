@@ -2,17 +2,16 @@
 
 统一协调 Context/Plugin/Permission 模块的初始化和生命周期管理
 """
-from typing import Any, Dict, Optional
+from typing import Any
 
 import structlog
 
 from agent_infra_access.context.context import ExecutionContext
 from agent_infra_access.context.injector import ContextInjector
+from agent_infra_access.permission.models import RiskTolerance, Role
+from agent_infra_access.permission.rbac import PermissionChecker, RBACEngine
+from agent_infra_access.permission.risk import RiskAssessor
 from agent_infra_access.plugins.manager import PluginManager
-from agent_infra_access.plugins.base import PluginType
-from agent_infra_access.permission.rbac import RBACEngine, PermissionChecker
-from agent_infra_access.permission.risk import RiskAssessor, RiskToleranceConfig
-from agent_infra_access.permission.models import Permission, PermissionType, Role, RiskTolerance
 
 logger = structlog.get_logger(__name__)
 
@@ -52,7 +51,7 @@ class AccessIntegrationManager:
         """获取风险评估器"""
         return self._risk_assessor
 
-    async def initialize(self, config: Optional[Dict[str, Any]] = None) -> None:
+    async def initialize(self, config: dict[str, Any] | None = None) -> None:
         """初始化集成管理器
 
         Args:
@@ -105,10 +104,18 @@ class AccessIntegrationManager:
     def _setup_default_risk_rules(self) -> None:
         """设置默认风险规则"""
         self._risk_assessor.register_risk_rule("read_file", 20, {"type": "file", "action": "read"})
-        self._risk_assessor.register_risk_rule("write_file", 40, {"type": "file", "action": "write"})
-        self._risk_assessor.register_risk_rule("delete_file", 80, {"type": "file", "action": "delete"})
-        self._risk_assessor.register_risk_rule("execute_command", 85, {"type": "command", "action": "execute"})
-        self._risk_assessor.register_risk_rule("modify_config", 60, {"type": "config", "action": "modify"})
+        self._risk_assessor.register_risk_rule(
+            "write_file", 40, {"type": "file", "action": "write"}
+        )
+        self._risk_assessor.register_risk_rule(
+            "delete_file", 80, {"type": "file", "action": "delete"}
+        )
+        self._risk_assessor.register_risk_rule(
+            "execute_command", 85, {"type": "command", "action": "execute"}
+        )
+        self._risk_assessor.register_risk_rule(
+            "modify_config", 60, {"type": "config", "action": "modify"}
+        )
 
         self._logger.info("默认风险规则已注册")
 
@@ -116,9 +123,9 @@ class AccessIntegrationManager:
         self,
         session_id: str,
         channel_type: str,
-        user_id: Optional[str] = None,
-        user_name: Optional[str] = None,
-        user_roles: Optional[list] = None,
+        user_id: str | None = None,
+        user_name: str | None = None,
+        user_roles: list | None = None,
     ) -> ExecutionContext:
         """创建执行上下文
 
@@ -161,7 +168,7 @@ class AccessIntegrationManager:
 
         return ctx
 
-    def check_permission(self, user_id: str, permission: str, resource: Optional[str] = None) -> bool:
+    def check_permission(self, user_id: str, permission: str, resource: str | None = None) -> bool:
         """检查用户权限
 
         Args:
@@ -178,7 +185,7 @@ class AccessIntegrationManager:
         self,
         operation: str,
         user_id: str,
-        context: Optional[Dict[str, Any]] = None,
+        context: dict[str, Any] | None = None,
     ) -> tuple[bool, str]:
         """评估操作风险并检查权限
 
@@ -190,7 +197,7 @@ class AccessIntegrationManager:
         Returns:
             (是否允许执行, 原因)
         """
-        from agent_infra_access.permission.models import RiskTolerance, RiskLevel
+        from agent_infra_access.permission.models import RiskLevel
 
         user_tolerance = RiskTolerance(risk_level=RiskLevel.MEDIUM, requires_confirmation=True)
         needs_confirmation, reason = self._risk_assessor.requires_confirmation(

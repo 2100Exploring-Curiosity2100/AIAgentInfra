@@ -1,7 +1,7 @@
 from .base import BaseCacheStore, BaseRelationalStore
+from .manager import StorageManager
 from .postgresql import PostgreSQLStore
 from .redis_cache import RedisCacheStore
-from .manager import StorageManager
 
 __all__ = [
     "BaseRelationalStore",

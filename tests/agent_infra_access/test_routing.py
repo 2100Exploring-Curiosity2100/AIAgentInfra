@@ -1,18 +1,18 @@
-import pytest
 from uuid import uuid4
 
-from src.agent_infra_access.models import Message, User, ChannelType, MessageRole
-from src.agent_infra_access.routing.router import BaseRouter, RoutingDecision
+import pytest
+
+from src.agent_infra_access.models import ChannelType, Message, MessageRole, User
+from src.agent_infra_access.routing.engine import RoutingEngine
+from src.agent_infra_access.routing.mock_downstream import MockDownstreamService
 from src.agent_infra_access.routing.rule_based_router import (
-    RuleBasedRouter,
     RoutingRule,
+    RuleBasedRouter,
     RuleType,
 )
-from src.agent_infra_access.routing.engine import RoutingEngine, DownstreamService
-from src.agent_infra_access.routing.mock_downstream import MockDownstreamService
 from src.agent_infra_access.session.manager import SessionManager
-from src.agent_infra_access.session.store import InMemorySessionStore
 from src.agent_infra_access.session.message_store import InMemoryMessageStore
+from src.agent_infra_access.session.store import InMemorySessionStore
 
 
 class TestRuleBasedRouter:

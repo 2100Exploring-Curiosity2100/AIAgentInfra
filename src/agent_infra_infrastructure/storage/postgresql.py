@@ -1,4 +1,4 @@
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import structlog
 
@@ -52,7 +52,7 @@ class PostgreSQLStore(BaseRelationalStore):
                 await self._pool.close()
             self._pool = None
 
-    async def execute(self, query: str, params: Optional[Dict[str, Any]] = None) -> None:
+    async def execute(self, query: str, params: dict[str, Any] | None = None) -> None:
         """执行 SQL 语句"""
         if not self._available or self._pool is None:
             logger.warning("PostgreSQL 未连接，跳过执行", query=query[:50])
@@ -65,7 +65,9 @@ class PostgreSQLStore(BaseRelationalStore):
             async with self._pool.cursor() as cur:
                 await cur.execute(query, params)
 
-    async def fetch_one(self, query: str, params: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
+    async def fetch_one(
+        self, query: str, params: dict[str, Any] | None = None
+    ) -> dict[str, Any] | None:
         """查询单条记录"""
         if not self._available or self._pool is None:
             logger.warning("PostgreSQL 未连接，返回 None", query=query[:50])
@@ -85,7 +87,9 @@ class PostgreSQLStore(BaseRelationalStore):
                     return dict(row)
                 return None
 
-    async def fetch_all(self, query: str, params: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
+    async def fetch_all(
+        self, query: str, params: dict[str, Any] | None = None
+    ) -> list[dict[str, Any]]:
         """查询多条记录"""
         if not self._available or self._pool is None:
             logger.warning("PostgreSQL 未连接，返回空列表", query=query[:50])

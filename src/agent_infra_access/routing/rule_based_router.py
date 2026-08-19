@@ -1,8 +1,9 @@
-from typing import Any, Callable
+from collections.abc import Callable
 from enum import Enum
+from typing import Any
 
+from ..models import ChannelType, Message, User
 from .router import BaseRouter, RoutingDecision
-from ..models import Message, User, ChannelType
 
 
 class RuleType(str, Enum):

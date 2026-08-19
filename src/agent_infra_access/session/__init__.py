@@ -1,18 +1,20 @@
 from .manager import SessionManager
+from .message_store import (
+    InMemoryMessageStore,
+    MessageStore,
+)
 from .store import (
     InMemorySessionStore,
+    RedisMessageStore,
     RedisSessionStore,
     SessionStore,
-)
-from .message_store import (
-    MessageStore,
-    InMemoryMessageStore,
 )
 
 __all__ = [
     "SessionStore",
     "InMemorySessionStore",
     "RedisSessionStore",
+    "RedisMessageStore",
     "SessionManager",
     "MessageStore",
     "InMemoryMessageStore",

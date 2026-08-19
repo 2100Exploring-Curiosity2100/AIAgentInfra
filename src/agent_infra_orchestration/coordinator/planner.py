@@ -1,10 +1,11 @@
-from enum import Enum
-from typing import List, Optional, Dict, Any
-from pydantic import BaseModel
 import asyncio
 import hashlib
 import json
+from enum import Enum
+from typing import Any
+
 import structlog
+from pydantic import BaseModel
 
 logger = structlog.get_logger(__name__)
 
@@ -20,15 +21,15 @@ class SubTask(BaseModel):
     id: str
     description: str
     status: TaskStatus = TaskStatus.PENDING
-    dependencies: List[str] = []
-    result: Optional[Any] = None
-    error: Optional[str] = None
+    dependencies: list[str] = []
+    result: Any | None = None
+    error: str | None = None
 
 
 class TaskPlan(BaseModel):
     id: str
     description: str
-    subtasks: Dict[str, SubTask]
+    subtasks: dict[str, SubTask]
     status: TaskStatus = TaskStatus.PENDING
 
 
@@ -36,7 +37,7 @@ class TaskPlanner:
     """DeepAgents-style coordinator that handles task decomposition and execution."""
 
     def __init__(self, llm_router=None):
-        self.plans: Dict[str, TaskPlan] = {}
+        self.plans: dict[str, TaskPlan] = {}
         self._llm_router = llm_router
 
     def decompose_task(self, task_description: str) -> TaskPlan:
@@ -47,7 +48,7 @@ class TaskPlanner:
         # Generate a simple plan with mock subtasks
         # In a real implementation, this would use an LLM
         plan_id = f"plan_{int(hashlib.md5(task_description.encode()).hexdigest()[:8], 16)}"
-        
+
         # Mock decomposition for testing
         lower_description = task_description.lower()
         if "write" in lower_description and "report" in lower_description:
@@ -121,7 +122,7 @@ class TaskPlanner:
             description=task_description,
             subtasks=subtasks,
         )
-        
+
         self.plans[plan_id] = plan
         return plan
 
@@ -137,7 +138,8 @@ class TaskPlanner:
         prompt = (
             "请将以下任务分解为若干子任务，以 JSON 格式返回。\n"
             "JSON 格式要求：\n"
-            '{"subtasks": [{"id": "子任务ID", "description": "子任务描述", "dependencies": ["依赖的子任务ID"]}]}\n\n'
+            '{"subtasks": [{"id": "子任务ID", "description": "子任务描述", '
+            '"dependencies": ["依赖的子任务ID"]}]}\n\n'
             f"任务：{task_description}\n\n"
             "请只返回 JSON，不要包含其他内容。"
         )
@@ -171,7 +173,7 @@ class TaskPlanner:
             logger.error("LLM 任务分解失败，回退到硬编码分解", error=str(e))
             return self.decompose_task(task_description)
 
-    def _parse_llm_response(self, response: str) -> List[Dict[str, Any]]:
+    def _parse_llm_response(self, response: str) -> list[dict[str, Any]]:
         """解析 LLM 返回的 JSON 响应"""
         try:
             # 尝试提取 JSON 内容（可能被 markdown 代码块包裹）
@@ -203,7 +205,7 @@ class TaskPlanner:
 
         # Execute subtasks in topological order
         executed_subtasks = set()
-        
+
         while len(executed_subtasks) < len(plan.subtasks):
             # Find subtasks that are ready to execute
             ready_subtasks = []
@@ -211,7 +213,7 @@ class TaskPlanner:
                 if subtask_id not in executed_subtasks:
                     # Check if all dependencies are completed
                     dependencies_completed = all(
-                        dep_id in executed_subtasks and 
+                        dep_id in executed_subtasks and
                         plan.subtasks[dep_id].status == TaskStatus.COMPLETED
                         for dep_id in subtask.dependencies
                     )
@@ -234,11 +236,11 @@ class TaskPlanner:
 
         # Determine overall plan status
         all_completed = all(
-            subtask.status == TaskStatus.COMPLETED 
+            subtask.status == TaskStatus.COMPLETED
             for subtask in plan.subtasks.values()
         )
         any_failed = any(
-            subtask.status == TaskStatus.FAILED 
+            subtask.status == TaskStatus.FAILED
             for subtask in plan.subtasks.values()
         )
 

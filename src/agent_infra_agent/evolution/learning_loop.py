@@ -1,4 +1,4 @@
-from typing import Any, Dict, List
+from typing import Any
 
 import structlog
 
@@ -12,10 +12,10 @@ class LearningLoop:
 
     def __init__(self, experience_store: ExperienceStore):
         self._experience_store = experience_store
-        self._strategies: Dict[str, Dict[str, Any]] = {}
+        self._strategies: dict[str, dict[str, Any]] = {}
         self._logger = logger.bind(component="LearningLoop")
 
-    async def analyze(self, experiences: List[Dict[str, Any]]) -> Dict[str, Any]:
+    async def analyze(self, experiences: list[dict[str, Any]]) -> dict[str, Any]:
         """从经验中提取教训"""
         if not experiences:
             return {"lessons": [], "summary": "无经验数据可供分析"}
@@ -43,12 +43,16 @@ class LearningLoop:
                 "patterns": failure_patterns,
             })
 
-        summary = f"共分析 {len(experiences)} 条经验，成功 {len(successful)} 条，失败 {len(failed)} 条"
-        self._logger.info("经验分析完成", total=len(experiences), success=len(successful), failed=len(failed))
+        summary = (
+            f"共分析 {len(experiences)} 条经验，成功 {len(successful)} 条，失败 {len(failed)} 条"
+        )
+        self._logger.info(
+            "经验分析完成", total=len(experiences), success=len(successful), failed=len(failed)
+        )
 
         return {"lessons": lessons, "summary": summary}
 
-    async def update_strategy(self, agent_id: str, lessons: Dict[str, Any]) -> None:
+    async def update_strategy(self, agent_id: str, lessons: dict[str, Any]) -> None:
         """根据教训更新 Agent 策略"""
         current_strategy = self._strategies.get(agent_id, {})
         current_strategy.update({
@@ -58,7 +62,7 @@ class LearningLoop:
         self._strategies[agent_id] = current_strategy
         self._logger.info("更新 Agent 策略", agent_id=agent_id)
 
-    def _extract_patterns(self, experiences: List[Dict[str, Any]]) -> List[str]:
+    def _extract_patterns(self, experiences: list[dict[str, Any]]) -> list[str]:
         """从经验列表中提取模式"""
         patterns = []
         task_types = set()

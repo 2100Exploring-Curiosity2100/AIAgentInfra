@@ -1,4 +1,3 @@
-from typing import Dict
 
 import structlog
 
@@ -10,19 +9,19 @@ class PrometheusExporter:
 
     def __init__(self, port: int = 9090):
         self._port = port
-        self._counters: Dict[str, int] = {
+        self._counters: dict[str, int] = {
             "agent_execution_counter": 0,
             "tool_call_counter": 0,
             "memory_operations_counter": 0,
             "rag_query_counter": 0,
         }
-        self._histograms: Dict[str, list] = {
+        self._histograms: dict[str, list] = {
             "agent_execution_duration": [],
             "tool_call_duration": [],
         }
         self._started = False
 
-    def increment_counter(self, name: str, value: int = 1, labels: Dict[str, str] = None) -> None:
+    def increment_counter(self, name: str, value: int = 1, labels: dict[str, str] = None) -> None:
         """增加计数器"""
         if name in self._counters:
             self._counters[name] += value
@@ -63,6 +62,6 @@ class PrometheusExporter:
         logger.info("Prometheus导出器停止")
 
     @property
-    def counters(self) -> Dict[str, int]:
+    def counters(self) -> dict[str, int]:
         """获取所有计数器"""
         return dict(self._counters)

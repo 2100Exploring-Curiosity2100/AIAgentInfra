@@ -1,0 +1,128 @@
+# AIAgentInfra 本地/单机部署编排
+# 用法：
+#   基础栈：       docker compose up -d
+#   含图数据库：   docker compose --profile graph up -d
+#   含可观测性：   docker compose --profile observability up -d
+
+services:
+  # ==================== 应用服务 ====================
+  app:
+    build: .
+    container_name: agent-infra-app
+    ports:
+      - "8000:8000"
+    environment:
+      LOG_LEVEL: INFO
+      SERVICE_NAME: agent-infra-access
+      REDIS_URL: redis://redis:6379
+      POSTGRES_URL: postgresql://agent:agent-secret@postgres:5432/agentinfra
+      # 图数据库（启用 graph profile 时生效）
+      GRAPH_DB_URL: bolt://neo4j:7687
+      # Langfuse（启用 observability profile 时生效，密钥在 Langfuse 控制台创建）
+      LANGFUSE_HOST: http://langfuse:3000
+      LANGFUSE_PUBLIC_KEY: ""
+      LANGFUSE_SECRET_KEY: ""
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # ==================== 缓存（会话/检查点/情景记忆） ====================
+  redis:
+    image: redis:7-alpine
+    container_name: agent-infra-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  # ==================== 持久化存储 ====================
+  postgres:
+    image: postgres:16-alpine
+    container_name: agent-infra-postgres
+    environment:
+      POSTGRES_USER: agent
+      POSTGRES_PASSWORD: agent-secret
+      POSTGRES_DB: agentinfra
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agent -d agentinfra"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  # ==================== 图数据库（可选 profile: graph） ====================
+  neo4j:
+    image: neo4j:5
+    container_name: agent-infra-neo4j
+    profiles: ["graph"]
+    environment:
+      NEO4J_AUTH: neo4j/agent-secret
+    ports:
+      - "7474:7474"   # HTTP 控制台
+      - "7687:7687"   # Bolt 协议
+    volumes:
+      - neo4j-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:7474 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  # ==================== 可观测性（可选 profile: observability） ====================
+  # 说明：这里是 Langfuse v3 的最简单机版（仅 Web + 独立 Postgres）。
+  # Langfuse v3 生产部署还依赖 ClickHouse / Redis / MinIO（S3），
+  # 完整编排请参考官方 compose：
+  #   https://github.com/langfuse/langfuse/blob/main/docker-compose.yml
+  langfuse:
+    image: langfuse/langfuse:3
+    container_name: agent-infra-langfuse
+    profiles: ["observability"]
+    environment:
+      DATABASE_URL: postgresql://langfuse:langfuse-secret@langfuse-db:5432/langfuse
+      NEXTAUTH_URL: http://localhost:3000
+      NEXTAUTH_SECRET: change-me-nextauth-secret
+      SALT: change-me-salt
+      ENCRYPTION_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
+    ports:
+      - "3000:3000"
+    depends_on:
+      langfuse-db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  langfuse-db:
+    image: postgres:16-alpine
+    container_name: agent-infra-langfuse-db
+    profiles: ["observability"]
+    environment:
+      POSTGRES_USER: langfuse
+      POSTGRES_PASSWORD: langfuse-secret
+      POSTGRES_DB: langfuse
+    volumes:
+      - langfuse-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U langfuse -d langfuse"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  redis-data:
+  postgres-data:
+  neo4j-data:
+  langfuse-db-data:

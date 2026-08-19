@@ -1,4 +1,4 @@
-from typing import Any, Dict, List
+from typing import Any
 
 import structlog
 
@@ -13,7 +13,7 @@ class Critic:
     def __init__(self):
         self._logger = logger.bind(component="Critic")
 
-    async def review(self, subtask: PBCTask) -> Dict[str, Any]:
+    async def review(self, subtask: PBCTask) -> dict[str, Any]:
         """审查代码质量、安全性和正确性"""
         review_result = {
             "quality_score": 0.85,
@@ -42,7 +42,7 @@ class Critic:
         )
         return review_result
 
-    async def detect_bugs(self, subtask: PBCTask) -> List[Dict[str, Any]]:
+    async def detect_bugs(self, subtask: PBCTask) -> list[dict[str, Any]]:
         """检测实现中的缺陷"""
         bugs = []
 
@@ -62,7 +62,7 @@ class Critic:
         )
         return bugs
 
-    async def fix_bugs(self, subtask: PBCTask, bugs: List[Dict[str, Any]]) -> PBCTask:
+    async def fix_bugs(self, subtask: PBCTask, bugs: list[dict[str, Any]]) -> PBCTask:
         """自动修复检测到的缺陷"""
         if not bugs:
             subtask.status = PBCTaskStatus.COMPLETED

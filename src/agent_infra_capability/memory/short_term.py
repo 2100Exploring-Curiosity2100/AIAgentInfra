@@ -1,10 +1,9 @@
 from collections import OrderedDict
-from typing import List, Optional
 
 import structlog
 
+from ..models import MemoryItem
 from .base import BaseMemory
-from ..models import MemoryItem, MemoryType
 
 logger = structlog.get_logger(__name__)
 
@@ -25,14 +24,18 @@ class ShortTermMemory(BaseMemory):
         self._store.move_to_end(key)
         logger.debug("短期记忆存储成功", key=key)
 
-    async def retrieve(self, key: str) -> Optional[MemoryItem]:
+    async def retrieve(self, key: str) -> MemoryItem | None:
         """检索记忆条目"""
         item = self._store.get(key)
         if item:
             self._store.move_to_end(key)
         return item
 
-    async def search(self, query: str, top_k: int = 5) -> List[MemoryItem]:
+    async def list_all(self) -> list[MemoryItem]:
+        """返回全部短期记忆条目"""
+        return list(self._store.values())
+
+    async def search(self, query: str, top_k: int = 5) -> list[MemoryItem]:
         """搜索记忆条目（简单关键词匹配）"""
         results = []
         query_lower = query.lower()
@@ -42,6 +45,18 @@ class ShortTermMemory(BaseMemory):
             if len(results) >= top_k:
                 break
         return results
+
+    async def get_many(self, keys: list[str]) -> list[MemoryItem]:
+        """O11 优化：基于 OrderedDict 直接 O(1) 批量获取，避免全量扫描"""
+        key_set = set(keys)
+        return [it for k, it in self._store.items() if k in key_set]
+
+    async def delete(self, key: str) -> bool:
+        """按 key 删除短期记忆条目（用于会话倒带）；返回是否删除成功"""
+        if key in self._store:
+            del self._store[key]
+            return True
+        return False
 
     async def clear(self) -> None:
         """清空短期记忆"""

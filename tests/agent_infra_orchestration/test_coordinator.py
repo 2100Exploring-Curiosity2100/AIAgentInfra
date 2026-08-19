@@ -1,5 +1,5 @@
-import asyncio
 import pytest
+
 from src.agent_infra_orchestration.coordinator import TaskPlanner, TaskStatus
 
 
@@ -19,12 +19,12 @@ async def test_decompose_task(planner):
     assert "outline" in plan.subtasks
     assert "draft" in plan.subtasks
     assert "review" in plan.subtasks
-    
+
     # Check dependencies
     assert plan.subtasks["outline"].dependencies == ["research"]
     assert plan.subtasks["draft"].dependencies == ["outline"]
     assert plan.subtasks["review"].dependencies == ["draft"]
-    
+
     # Test with a project building task
     plan2 = planner.decompose_task("Build a web project")
     assert plan2.description == "Build a web project"
@@ -33,7 +33,7 @@ async def test_decompose_task(planner):
     assert "code" in plan2.subtasks
     assert "test" in plan2.subtasks
     assert "deploy" in plan2.subtasks
-    
+
     # Test with a generic task
     plan3 = planner.decompose_task("Complete a complex task")
     assert plan3.description == "Complete a complex task"
@@ -49,15 +49,15 @@ async def test_execute_plan(planner):
     # Create a plan
     plan = planner.decompose_task("Write a report on AI ethics")
     plan_id = plan.id
-    
+
     # Execute the plan
     executed_plan = await planner.execute_plan(plan_id)
-    
+
     # Verify all subtasks are completed
     for subtask_id, subtask in executed_plan.subtasks.items():
         assert subtask.status == TaskStatus.COMPLETED
         assert subtask.result is not None
-    
+
     # Verify the plan itself is completed
     assert executed_plan.status == TaskStatus.COMPLETED
 

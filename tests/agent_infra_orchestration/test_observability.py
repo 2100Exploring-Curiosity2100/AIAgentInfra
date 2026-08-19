@@ -1,19 +1,16 @@
 import pytest
+from opentelemetry import trace
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
-from opentelemetry.sdk.metrics.export import InMemoryMetricReader
-from opentelemetry import trace, metrics
+
 from agent_infra_orchestration.observability import (
-    get_tracer, 
-    trace_function, 
-    get_meter, 
-    increment_workflow_execution_counter, 
-    record_workflow_execution_duration, 
-    increment_agent_task_counter
+    get_meter,
+    get_tracer,
+    trace_function,
 )
-from agent_infra_orchestration.workflows.simple_linear import compile_simple_linear_workflow
 from agent_infra_orchestration.workflows.conditional import compile_conditional_workflow
 from agent_infra_orchestration.workflows.loop import compile_loop_workflow
+from agent_infra_orchestration.workflows.simple_linear import compile_simple_linear_workflow
 
 
 @pytest.fixture
@@ -21,14 +18,14 @@ def setup_telemetry():
     # Set up in-memory exporters for testing
     span_exporter = InMemorySpanExporter()
     span_processor = SimpleSpanProcessor(span_exporter)
-    
+
     # Get the current tracer provider
     tracer_provider = trace.get_tracer_provider()
     # Add the in-memory span processor
     tracer_provider.add_span_processor(span_processor)
-    
+
     yield span_exporter
-    
+
     # Clean up - no need to remove span processor in this version
 
 
@@ -47,14 +44,14 @@ def test_get_meter():
 def test_trace_function_decorator(setup_telemetry):
     """Test that the trace_function decorator creates spans."""
     span_exporter = setup_telemetry
-    
+
     @trace_function
     def test_function():
         return "test"
-    
+
     result = test_function()
     assert result == "test"
-    
+
     # Check that a span was created
     spans = span_exporter.get_finished_spans()
     assert len(spans) > 0
@@ -66,15 +63,15 @@ def test_workflow_metrics():
     # Run simple linear workflow
     simple_linear_workflow = compile_simple_linear_workflow()
     simple_linear_workflow.invoke({"count": 0, "workflow_id": "test-workflow-1"})
-    
+
     # Run conditional workflow
     conditional_workflow = compile_conditional_workflow()
     conditional_workflow.invoke({"input_number": 42, "workflow_id": "test-workflow-2"})
-    
+
     # Run loop workflow
     loop_workflow = compile_loop_workflow()
     loop_workflow.invoke({"count": 0, "workflow_id": "test-workflow-3"})
-    
+
     # Metrics are exported asynchronously, so we just verify workflows run without errors
     assert True
 
@@ -82,11 +79,11 @@ def test_workflow_metrics():
 def test_simple_linear_workflow_tracing(setup_telemetry):
     """Test that simple linear workflow creates spans."""
     span_exporter = setup_telemetry
-    
+
     # Run the workflow
     workflow = compile_simple_linear_workflow()
     workflow.invoke({"count": 0, "workflow_id": "test-workflow-4"})
-    
+
     # Check that spans were created for each step
     spans = span_exporter.get_finished_spans()
     span_names = [span.name for span in spans]
@@ -98,11 +95,11 @@ def test_simple_linear_workflow_tracing(setup_telemetry):
 def test_conditional_workflow_tracing(setup_telemetry):
     """Test that conditional workflow creates spans."""
     span_exporter = setup_telemetry
-    
+
     # Run the workflow with even number
     workflow = compile_conditional_workflow()
     workflow.invoke({"input_number": 42, "workflow_id": "test-workflow-5"})
-    
+
     # Check that spans were created
     spans = span_exporter.get_finished_spans()
     span_names = [span.name for span in spans]
@@ -113,11 +110,11 @@ def test_conditional_workflow_tracing(setup_telemetry):
 def test_loop_workflow_tracing(setup_telemetry):
     """Test that loop workflow creates spans."""
     span_exporter = setup_telemetry
-    
+
     # Run the workflow
     workflow = compile_loop_workflow()
     workflow.invoke({"count": 0, "workflow_id": "test-workflow-6"})
-    
+
     # Check that spans were created for each iteration
     spans = span_exporter.get_finished_spans()
     span_names = [span.name for span in spans]

@@ -1,4 +1,4 @@
-from typing import Any, Dict, List
+from typing import Any
 
 import structlog
 
@@ -9,10 +9,10 @@ class SkillRefiner:
     """技能精炼器，从成功执行中提取技能模板并注册"""
 
     def __init__(self):
-        self._skills: Dict[str, Dict[str, Any]] = {}
+        self._skills: dict[str, dict[str, Any]] = {}
         self._logger = logger.bind(component="SkillRefiner")
 
-    async def refine(self, agent_id: str, successful_tasks: List[Dict[str, Any]]) -> Dict[str, Any]:
+    async def refine(self, agent_id: str, successful_tasks: list[dict[str, Any]]) -> dict[str, Any]:
         """从成功的任务执行中提取技能模板"""
         if not successful_tasks:
             return {"skill_id": None, "description": "无成功任务可供精炼"}
@@ -68,7 +68,7 @@ class SkillRefiner:
 
         return skill_template
 
-    async def register_skill(self, skill_template: Dict[str, Any]) -> None:
+    async def register_skill(self, skill_template: dict[str, Any]) -> None:
         """注册精炼后的技能模板"""
         skill_id = skill_template.get("skill_id")
         if not skill_id:
@@ -77,10 +77,10 @@ class SkillRefiner:
         self._skills[skill_id] = skill_template
         self._logger.info("注册技能模板", skill_id=skill_id)
 
-    def get_skill(self, skill_id: str) -> Dict[str, Any]:
+    def get_skill(self, skill_id: str) -> dict[str, Any]:
         """获取已注册的技能模板"""
         return self._skills.get(skill_id, {})
 
-    def list_skills(self) -> List[str]:
+    def list_skills(self) -> list[str]:
         """列出所有已注册的技能 ID"""
         return list(self._skills.keys())

@@ -1,0 +1,55 @@
+# 主 Ingress + 金丝雀 Ingress（nginx ingress controller）
+# 金丝雀发布流程：
+#   1. 部署 agent-infra-canary Deployment/Service（新版本镜像）
+#   2. 应用下方 canary Ingress（canary-weight: "10"，10% 流量切到新版本）
+#   3. 观察错误率/延迟指标健康后，逐步调大 canary-weight 直至 100 或删除 canary
+#      Ingress 并将主 Deployment 升级为新版本（全量）
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: agent-infra
+  namespace: agent-infra
+  labels:
+    app: agent-infra
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: "10m"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: agent-infra.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: agent-infra
+                port:
+                  name: http
+---
+# 金丝雀 Ingress 示例：将 10% 流量导向金丝雀版本的 Service
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: agent-infra-canary
+  namespace: agent-infra
+  labels:
+    app: agent-infra
+    release: canary
+  annotations:
+    nginx.ingress.kubernetes.io/canary: "true"
+    nginx.ingress.kubernetes.io/canary-weight: "10"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: agent-infra.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                # 指向金丝雀版本的 Service（需另行部署）
+                name: agent-infra-canary
+                port:
+                  name: http

@@ -1,7 +1,7 @@
-from typing import Any, List
+from typing import Any
 
-from ..base import BaseTool
 from ...models import ToolParameter
+from ..base import BaseTool
 
 
 class SearchTool(BaseTool):
@@ -16,10 +16,12 @@ class SearchTool(BaseTool):
         return "搜索信息（模拟实现）"
 
     @property
-    def parameters(self) -> List[ToolParameter]:
+    def parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter(name="query", type="str", description="搜索查询", required=True),
-            ToolParameter(name="top_k", type="int", description="返回结果数量", required=False, default=5),
+            ToolParameter(
+                name="top_k", type="int", description="返回结果数量", required=False, default=5
+            ),
         ]
 
     async def execute(self, **kwargs) -> Any:

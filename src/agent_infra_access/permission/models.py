@@ -1,5 +1,6 @@
 from enum import Enum
-from typing import Any, Dict, List, Optional
+from typing import Any
+
 from pydantic import BaseModel, Field
 
 
@@ -26,15 +27,15 @@ class Permission(BaseModel):
     permission_type: PermissionType = Field(..., description="权限类型")
     resource: str = Field(..., description="资源类型")
     action: str = Field(..., description="操作类型")
-    description: Optional[str] = Field(None, description="权限描述")
+    description: str | None = Field(None, description="权限描述")
 
 
 class Role(BaseModel):
     """角色模型"""
     name: str = Field(..., description="角色名称")
-    permissions: List[str] = Field(default_factory=list, description="权限列表")
-    description: Optional[str] = Field(None, description="角色描述")
-    inherits_from: List[str] = Field(default_factory=list, description="继承的角色")
+    permissions: list[str] = Field(default_factory=list, description="权限列表")
+    description: str | None = Field(None, description="角色描述")
+    inherits_from: list[str] = Field(default_factory=list, description="继承的角色")
 
 
 class RiskTolerance(BaseModel):
@@ -48,13 +49,15 @@ class RiskTolerance(BaseModel):
 class UserPermission(BaseModel):
     """用户权限模型"""
     user_id: str = Field(..., description="用户ID")
-    roles: List[str] = Field(default_factory=list, description="角色列表")
-    permissions: List[str] = Field(default_factory=list, description="直接授予的权限")
+    roles: list[str] = Field(default_factory=list, description="角色列表")
+    permissions: list[str] = Field(default_factory=list, description="直接授予的权限")
     risk_tolerance: RiskTolerance = Field(
-        default_factory=lambda: RiskTolerance(risk_level=RiskLevel.MEDIUM, requires_confirmation=True),
+        default_factory=lambda: RiskTolerance(
+            risk_level=RiskLevel.MEDIUM, requires_confirmation=True
+        ),
         description="风险容忍度"
     )
-    metadata: Dict[str, Any] = Field(default_factory=dict, description="额外元数据")
+    metadata: dict[str, Any] = Field(default_factory=dict, description="额外元数据")
 
 
 class RiskToleranceConfig(BaseModel):
@@ -66,7 +69,7 @@ class RiskToleranceConfig(BaseModel):
     confirmation_timeout: int = Field(30, description="确认超时时间（秒）")
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> "RiskToleranceConfig":
+    def from_dict(cls, data: dict[str, Any]) -> "RiskToleranceConfig":
         """从字典创建配置"""
         if "default_level" in data and isinstance(data["default_level"], str):
             data["default_level"] = RiskLevel(data["default_level"])

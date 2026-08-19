@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import structlog
 
@@ -15,7 +15,9 @@ class UserModeler:
         self._profile_store = profile_store
         self._logger = logger.bind(component="UserModeler")
 
-    async def build_profile(self, user_id: str, interactions: List[Dict[str, Any]]) -> Dict[str, Any]:
+    async def build_profile(
+        self, user_id: str, interactions: list[dict[str, Any]]
+    ) -> dict[str, Any]:
         """根据交互历史构建用户偏好模型"""
         # 先将交互数据存入画像
         for interaction in interactions:
@@ -25,7 +27,7 @@ class UserModeler:
         profile = await self._profile_store.get(user_id)
 
         # 构建偏好模型
-        task_type_counts: Dict[str, int] = {}
+        task_type_counts: dict[str, int] = {}
         for interaction in profile.get("interactions", []):
             task_type = interaction.get("task_type", "unknown")
             task_type_counts[task_type] = task_type_counts.get(task_type, 0) + 1
@@ -45,7 +47,7 @@ class UserModeler:
 
         return preference_model
 
-    async def get_recommendations(self, user_id: str) -> List[Dict[str, Any]]:
+    async def get_recommendations(self, user_id: str) -> list[dict[str, Any]]:
         """根据用户画像生成个性化推荐"""
         profile = await self._profile_store.get(user_id)
         preferences = profile.get("preferences", {})
@@ -80,7 +82,9 @@ class UserModeler:
         self._logger.debug("生成个性化推荐", user_id=user_id, count=len(recommendations))
         return recommendations
 
-    async def build_deep_profile(self, user_id: str, interactions: List[Dict[str, Any]]) -> Dict[str, Any]:
+    async def build_deep_profile(
+        self, user_id: str, interactions: list[dict[str, Any]]
+    ) -> dict[str, Any]:
         """构建 Honcho 风格的深度用户画像
 
         包含多维度偏好：专业领域、交互风格、任务偏好、技术栈偏好
@@ -122,7 +126,11 @@ class UserModeler:
         deep_profile = {
             "user_id": user_id,
             "domains": domains,
-            "interaction_style": max(interaction_styles, key=interaction_styles.get) if any(interaction_styles.values()) else "balanced",
+            "interaction_style": (
+                max(interaction_styles, key=interaction_styles.get)
+                if any(interaction_styles.values())
+                else "balanced"
+            ),
             "task_preferences": task_preferences,
             "tech_stack": tech_stack,
             "total_interactions": len(interactions),
@@ -134,7 +142,7 @@ class UserModeler:
         await self._profile_store.store(user_id, profile)
         return deep_profile
 
-    async def get_personalized_recommendations(self, user_id: str) -> Dict[str, Any]:
+    async def get_personalized_recommendations(self, user_id: str) -> dict[str, Any]:
         """基于深度用户画像的个性化推荐"""
         profile = await self._profile_store.get(user_id) or {}
         deep_profile = profile.get("deep_profile", {})

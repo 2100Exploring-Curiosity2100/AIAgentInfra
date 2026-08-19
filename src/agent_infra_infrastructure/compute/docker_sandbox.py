@@ -1,7 +1,6 @@
 import asyncio
-import subprocess
 import uuid
-from typing import Any, Dict, Optional
+from typing import Any
 
 import structlog
 
@@ -23,7 +22,7 @@ class DockerSandboxManager(BaseComputeManager):
     def __init__(self, config: ComputeConfig) -> None:
         self.config = config
         self._client: Any = None
-        self._containers: Dict[str, Any] = {}
+        self._containers: dict[str, Any] = {}
 
         if not _DOCKER_AVAILABLE:
             logger.warning("docker 库未安装，Docker 沙箱将使用模拟模式")
@@ -40,7 +39,7 @@ class DockerSandboxManager(BaseComputeManager):
         self,
         code: str,
         language: str = "python",
-        timeout: Optional[int] = None,
+        timeout: int | None = None,
     ) -> str:
         """在 Docker 沙箱中执行代码"""
         effective_timeout = timeout or self.config.timeout
@@ -94,7 +93,7 @@ class DockerSandboxManager(BaseComputeManager):
         else:
             return f"[不支持的语言] {language}，仅支持 python"
 
-    async def create_sandbox(self, config: Optional[Dict[str, Any]] = None) -> str:
+    async def create_sandbox(self, config: dict[str, Any] | None = None) -> str:
         """创建 Docker 沙箱容器"""
         if not _DOCKER_AVAILABLE or self._client is None:
             sandbox_id = str(uuid.uuid4())[:8]

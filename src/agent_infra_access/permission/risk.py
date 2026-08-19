@@ -1,4 +1,4 @@
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 import structlog
 
@@ -13,9 +13,9 @@ class RiskAssessor:
     评估操作的风险等级，并根据风险容忍度配置决定是否需要确认
     """
 
-    def __init__(self, config: Optional[RiskToleranceConfig] = None):
+    def __init__(self, config: RiskToleranceConfig | None = None):
         self._config = config or RiskToleranceConfig()
-        self._risk_rules: List[Dict[str, Any]] = []
+        self._risk_rules: list[dict[str, Any]] = []
 
     @property
     def config(self) -> RiskToleranceConfig:
@@ -34,7 +34,7 @@ class RiskAssessor:
         self,
         name: str,
         risk_score: int,
-        risk_factors: Optional[Dict[str, Any]] = None,
+        risk_factors: dict[str, Any] | None = None,
     ) -> None:
         """注册风险规则
 
@@ -50,7 +50,9 @@ class RiskAssessor:
         })
         logger.debug("风险规则已注册", name=name, score=risk_score)
 
-    def assess(self, operation: str, context: Optional[Dict[str, Any]] = None) -> Tuple[RiskLevel, int]:
+    def assess(
+        self, operation: str, context: dict[str, Any] | None = None
+    ) -> tuple[RiskLevel, int]:
         """评估操作风险
 
         Args:
@@ -115,7 +117,7 @@ class RiskAssessor:
         else:
             return 25
 
-    def _calculate_context_score(self, context: Dict[str, Any]) -> int:
+    def _calculate_context_score(self, context: dict[str, Any]) -> int:
         """根据上下文计算额外风险分数
 
         Args:
@@ -162,8 +164,8 @@ class RiskAssessor:
         self,
         operation: str,
         user_tolerance: RiskTolerance,
-        context: Optional[Dict[str, Any]] = None,
-    ) -> Tuple[bool, str]:
+        context: dict[str, Any] | None = None,
+    ) -> tuple[bool, str]:
         """判断操作是否需要确认
 
         Args:
@@ -189,7 +191,8 @@ class RiskAssessor:
             if current_index > required_index:
                 return True, f"操作需要确认: {operation} (风险等级: {risk_level.value})"
 
-        if user_tolerance.requires_confirmation and risk_level in [RiskLevel.HIGH, RiskLevel.CRITICAL]:
+        high_levels = [RiskLevel.HIGH, RiskLevel.CRITICAL]
+        if user_tolerance.requires_confirmation and risk_level in high_levels:
             return True, f"高风险操作需要确认: {operation}"
 
         return False, ""
@@ -197,8 +200,8 @@ class RiskAssessor:
     def evaluate_all_rules(
         self,
         operation: str,
-        context: Optional[Dict[str, Any]] = None,
-    ) -> List[Dict[str, Any]]:
+        context: dict[str, Any] | None = None,
+    ) -> list[dict[str, Any]]:
         """评估所有匹配的风险规则
 
         Args:

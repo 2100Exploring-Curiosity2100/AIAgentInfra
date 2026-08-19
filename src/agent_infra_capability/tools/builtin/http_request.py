@@ -1,7 +1,7 @@
-from typing import Any, List
+from typing import Any
 
-from ..base import BaseTool
 from ...models import ToolParameter
+from ..base import BaseTool
 
 
 class HTTPRequestTool(BaseTool):
@@ -16,13 +16,21 @@ class HTTPRequestTool(BaseTool):
         return "发送HTTP请求"
 
     @property
-    def parameters(self) -> List[ToolParameter]:
+    def parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter(name="url", type="str", description="请求URL", required=True),
-            ToolParameter(name="method", type="str", description="请求方法", required=False, default="GET"),
-            ToolParameter(name="headers", type="dict", description="请求头", required=False, default=None),
-            ToolParameter(name="body", type="dict", description="请求体", required=False, default=None),
-            ToolParameter(name="timeout", type="int", description="超时时间（秒）", required=False, default=30),
+            ToolParameter(
+                name="method", type="str", description="请求方法", required=False, default="GET"
+            ),
+            ToolParameter(
+                name="headers", type="dict", description="请求头", required=False, default=None
+            ),
+            ToolParameter(
+                name="body", type="dict", description="请求体", required=False, default=None
+            ),
+            ToolParameter(
+                name="timeout", type="int", description="超时时间（秒）", required=False, default=30
+            ),
         ]
 
     async def execute(self, **kwargs) -> Any:
@@ -47,8 +55,8 @@ class HTTPRequestTool(BaseTool):
                     "body": response.text,
                 }
         except ImportError:
-            import urllib.request
             import json
+            import urllib.request
             req = urllib.request.Request(url, method=method)
             if headers:
                 for k, v in headers.items():

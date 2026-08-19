@@ -1,8 +1,8 @@
-from typing import Any, Dict, List, Optional, Set
 
 import structlog
 
-from .models import Permission, PermissionType, Role, UserPermission
+from .models import Role, UserPermission
+from .policy import PolicyEffect, PolicyEngine
 
 logger = structlog.get_logger(__name__)
 
@@ -11,9 +11,9 @@ class RBACEngine:
     """基于角色的访问控制引擎"""
 
     def __init__(self):
-        self._roles: Dict[str, Role] = {}
-        self._users: Dict[str, UserPermission] = {}
-        self._permission_index: Dict[str, Set[str]] = {}
+        self._roles: dict[str, Role] = {}
+        self._users: dict[str, UserPermission] = {}
+        self._permission_index: dict[str, set[str]] = {}
 
     def register_role(self, role: Role) -> None:
         """注册角色
@@ -37,7 +37,7 @@ class RBACEngine:
                 del self._permission_index[name]
             logger.info("角色已注销", role=name)
 
-    def get_role(self, name: str) -> Optional[Role]:
+    def get_role(self, name: str) -> Role | None:
         """获取角色
 
         Args:
@@ -48,7 +48,7 @@ class RBACEngine:
         """
         return self._roles.get(name)
 
-    def list_roles(self) -> List[str]:
+    def list_roles(self) -> list[str]:
         """列出所有角色
 
         Returns:
@@ -75,7 +75,7 @@ class RBACEngine:
             del self._users[user_id]
             logger.info("用户已注销", user_id=user_id)
 
-    def get_user(self, user_id: str) -> Optional[UserPermission]:
+    def get_user(self, user_id: str) -> UserPermission | None:
         """获取用户权限
 
         Args:
@@ -86,7 +86,7 @@ class RBACEngine:
         """
         return self._users.get(user_id)
 
-    def update_user_roles(self, user_id: str, roles: List[str]) -> bool:
+    def update_user_roles(self, user_id: str, roles: list[str]) -> bool:
         """更新用户角色
 
         Args:
@@ -136,7 +136,7 @@ class RBACEngine:
             user.permissions.remove(permission)
         return True
 
-    def get_user_permissions(self, user_id: str) -> Set[str]:
+    def get_user_permissions(self, user_id: str) -> set[str]:
         """获取用户所有权限（含继承）
 
         Args:
@@ -157,7 +157,7 @@ class RBACEngine:
 
         return permissions
 
-    def _get_role_permissions(self, role_name: str) -> Set[str]:
+    def _get_role_permissions(self, role_name: str) -> set[str]:
         """获取角色权限（含继承）
 
         Args:
@@ -219,10 +219,11 @@ class RBACEngine:
 class PermissionChecker:
     """权限检查器"""
 
-    def __init__(self, rbac_engine: RBACEngine):
+    def __init__(self, rbac_engine: RBACEngine, policy_engine: PolicyEngine | None = None):
         self._rbac = rbac_engine
+        self._policy_engine = policy_engine
 
-    def check(self, user_id: str, permission: str, resource: Optional[str] = None) -> bool:
+    def check(self, user_id: str, permission: str, resource: str | None = None) -> bool:
         """检查权限
 
         Args:
@@ -234,12 +235,24 @@ class PermissionChecker:
             是否有权限
         """
         if not resource:
-            return self._rbac.has_permission(user_id, permission)
+            allowed = self._rbac.has_permission(user_id, permission)
+        else:
+            full_permission = f"{permission}:{resource}"
+            allowed = self._rbac.has_permission(user_id, full_permission)
 
-        full_permission = f"{permission}:{resource}"
-        return self._rbac.has_permission(user_id, full_permission)
+        if allowed and self._policy_engine is not None:
+            effect = self._policy_engine.evaluate(
+                resource=resource or "*",
+                action=permission,
+                context={"user_id": user_id},
+            )
+            if effect == PolicyEffect.DENY:
+                logger.info("策略引擎拒绝访问", user_id=user_id, permission=permission)
+                return False
 
-    def check_any(self, user_id: str, permissions: List[str]) -> bool:
+        return allowed
+
+    def check_any(self, user_id: str, permissions: list[str]) -> bool:
         """检查是否有任意一个权限
 
         Args:
@@ -251,7 +264,7 @@ class PermissionChecker:
         """
         return any(self._rbac.has_permission(user_id, p) for p in permissions)
 
-    def check_all(self, user_id: str, permissions: List[str]) -> bool:
+    def check_all(self, user_id: str, permissions: list[str]) -> bool:
         """检查是否拥有所有权限
 
         Args:
@@ -263,7 +276,7 @@ class PermissionChecker:
         """
         return all(self._rbac.has_permission(user_id, p) for p in permissions)
 
-    def require(self, user_id: str, permission: str, resource: Optional[str] = None) -> None:
+    def require(self, user_id: str, permission: str, resource: str | None = None) -> None:
         """要求权限，失败则抛出异常
 
         Args:

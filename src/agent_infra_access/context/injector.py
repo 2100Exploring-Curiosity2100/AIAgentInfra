@@ -1,4 +1,4 @@
-from typing import Any, Dict, Optional
+from typing import Any
 
 import structlog
 
@@ -12,7 +12,7 @@ class ContextInjector:
     """
 
     def __init__(self):
-        self._context_holders: Dict[str, Any] = {}
+        self._context_holders: dict[str, Any] = {}
 
     def register_context(self, session_id: str, context: Any) -> None:
         """注册会话上下文
@@ -34,7 +34,7 @@ class ContextInjector:
             del self._context_holders[session_id]
             logger.debug("上下文已注销", session_id=session_id)
 
-    def get_context(self, session_id: str) -> Optional[Any]:
+    def get_context(self, session_id: str) -> Any | None:
         """获取会话上下文
 
         Args:
@@ -49,10 +49,10 @@ class ContextInjector:
         self,
         session_id: str,
         tool_name: str,
-        params: Dict[str, Any],
+        params: dict[str, Any],
         include_channel_info: bool = True,
         include_user_info: bool = True,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """注入上下文到工具参数
 
         Args:
@@ -111,9 +111,11 @@ class ContextInjector:
 
         if hasattr(channel, 'set_context'):
             channel.set_context(context)
-            logger.debug("上下文已注入到渠道", session_id=session_id, channel=type(channel).__name__)
+            logger.debug(
+                "上下文已注入到渠道", session_id=session_id, channel=type(channel).__name__
+            )
 
-    def build_execution_dict(self, session_id: str) -> Dict[str, Any]:
+    def build_execution_dict(self, session_id: str) -> dict[str, Any]:
         """构建执行字典
 
         从会话上下文构建一个可供工具执行的字典

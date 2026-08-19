@@ -1,4 +1,6 @@
-from typing import Any, Callable, Dict, List, Optional, Type
+import builtins
+from collections.abc import Callable
+
 from pydantic import BaseModel
 
 from .base import BasePlugin, PluginMetadata, PluginType
@@ -7,9 +9,9 @@ from .base import BasePlugin, PluginMetadata, PluginType
 class PluginRegistration(BaseModel):
     """插件注册信息"""
     plugin: BasePlugin
-    plugin_class: Type[BasePlugin]
-    loader: Optional[Callable[..., BasePlugin]] = None
-    
+    plugin_class: type[BasePlugin]
+    loader: Callable[..., BasePlugin] | None = None
+
     model_config = {
         "arbitrary_types_allowed": True
     }
@@ -22,9 +24,9 @@ class PluginRegistry:
     """
 
     def __init__(self):
-        self._plugins: Dict[str, BasePlugin] = {}
-        self._registrations: Dict[str, PluginRegistration] = {}
-        self._type_index: Dict[PluginType, List[str]] = {
+        self._plugins: dict[str, BasePlugin] = {}
+        self._registrations: dict[str, PluginRegistration] = {}
+        self._type_index: dict[PluginType, list[str]] = {
             PluginType.CHANNEL: [],
             PluginType.TOOL: [],
             PluginType.SKILL: [],
@@ -34,8 +36,8 @@ class PluginRegistry:
     def register(
         self,
         plugin: BasePlugin,
-        plugin_class: Optional[Type[BasePlugin]] = None,
-        loader: Optional[Callable[..., BasePlugin]] = None,
+        plugin_class: type[BasePlugin] | None = None,
+        loader: Callable[..., BasePlugin] | None = None,
     ) -> None:
         """注册插件
 
@@ -78,7 +80,7 @@ class PluginRegistry:
         if plugin_type in self._type_index and name in self._type_index[plugin_type]:
             self._type_index[plugin_type].remove(name)
 
-    def get(self, name: str) -> Optional[BasePlugin]:
+    def get(self, name: str) -> BasePlugin | None:
         """获取插件
 
         Args:
@@ -89,7 +91,7 @@ class PluginRegistry:
         """
         return self._plugins.get(name)
 
-    def list(self, plugin_type: Optional[PluginType] = None) -> List[str]:
+    def list(self, plugin_type: PluginType | None = None) -> list[str]:
         """列出插件
 
         Args:
@@ -102,7 +104,7 @@ class PluginRegistry:
             return list(self._plugins.keys())
         return self._type_index.get(plugin_type, []).copy()
 
-    def list_by_type(self, plugin_type: PluginType) -> List[BasePlugin]:
+    def list_by_type(self, plugin_type: PluginType) -> builtins.list[BasePlugin]:
         """按类型列出插件实例
 
         Args:
@@ -125,7 +127,7 @@ class PluginRegistry:
         """
         return name in self._plugins
 
-    def get_metadata(self, name: str) -> Optional[PluginMetadata]:
+    def get_metadata(self, name: str) -> PluginMetadata | None:
         """获取插件元数据
 
         Args:
@@ -137,7 +139,7 @@ class PluginRegistry:
         plugin = self._plugins.get(name)
         return plugin.metadata if plugin else None
 
-    def create_instance(self, name: str, **kwargs) -> Optional[BasePlugin]:
+    def create_instance(self, name: str, **kwargs) -> BasePlugin | None:
         """创建插件实例
 
         Args:

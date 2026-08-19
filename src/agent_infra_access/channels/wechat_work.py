@@ -1,10 +1,10 @@
 """企业微信渠道适配器"""
-from typing import Any, Dict, Optional
+from typing import Any
 
 import structlog
 
-from agent_infra_access.routing.engine import RoutingEngine
 from agent_infra_access.models import ChannelType
+from agent_infra_access.routing.engine import RoutingEngine
 
 logger = structlog.get_logger(__name__)
 
@@ -28,7 +28,7 @@ class WeChatWorkChannelAdapter:
         """停止企业微信适配器"""
         self._logger.info("企业微信适配器已停止")
 
-    async def handle_message(self, message_data: Dict[str, Any]) -> Dict[str, Any]:
+    async def handle_message(self, message_data: dict[str, Any]) -> dict[str, Any]:
         """处理企业微信消息
 
         Args:

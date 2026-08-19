@@ -1,4 +1,4 @@
-from typing import Any, Dict, Optional
+from typing import Any
 
 import structlog
 
@@ -39,7 +39,7 @@ class RedisCacheStore(BaseCacheStore):
             await self._client.close()
             self._client = None
 
-    async def get(self, key: str) -> Optional[str]:
+    async def get(self, key: str) -> str | None:
         """获取缓存值"""
         if not _REDIS_AVAILABLE or self._client is None:
             logger.warning("Redis 未连接，返回 None", key=key)
@@ -50,7 +50,7 @@ class RedisCacheStore(BaseCacheStore):
             return value.decode("utf-8") if isinstance(value, bytes) else value
         return None
 
-    async def set(self, key: str, value: str, ttl: Optional[int] = None) -> None:
+    async def set(self, key: str, value: str, ttl: int | None = None) -> None:
         """设置缓存值"""
         if not _REDIS_AVAILABLE or self._client is None:
             logger.warning("Redis 未连接，跳过设置", key=key)

@@ -1,0 +1,40 @@
+# Python 缓存与字节码
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyc
+
+# 虚拟环境
+.venv/
+venv/
+env/
+
+# 测试与静态分析缓存
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# 编辑器/IDE
+.vscode/
+.idea/
+*.swp
+
+# 运行日志
+*.log
+debug.log
+
+# 工具目录
+.workbuddy/
+.codebuddy/
+
+# 构建产物
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# 操作系统
+.DS_Store
+Thumbs.db

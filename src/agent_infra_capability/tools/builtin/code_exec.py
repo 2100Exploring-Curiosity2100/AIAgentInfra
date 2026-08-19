@@ -1,8 +1,8 @@
 import asyncio
-from typing import Any, List
+from typing import Any
 
-from ..base import BaseTool
 from ...models import ToolParameter
+from ..base import BaseTool
 
 
 class CodeExecuteTool(BaseTool):
@@ -17,10 +17,12 @@ class CodeExecuteTool(BaseTool):
         return "在受限环境中执行Python代码"
 
     @property
-    def parameters(self) -> List[ToolParameter]:
+    def parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter(name="code", type="str", description="要执行的Python代码", required=True),
-            ToolParameter(name="timeout", type="int", description="超时时间（秒）", required=False, default=10),
+            ToolParameter(
+                name="timeout", type="int", description="超时时间（秒）", required=False, default=10
+            ),
         ]
 
     async def execute(self, **kwargs) -> Any:

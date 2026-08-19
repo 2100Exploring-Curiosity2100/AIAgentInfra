@@ -1,13 +1,12 @@
+
 import pytest
-from unittest.mock import AsyncMock, MagicMock, patch
 
 try:
-    from agent_infra_agent.sub_agents.research import ResearchAgent
-    from agent_infra_agent.sub_agents.code_agent import CodeAgent
-    from agent_infra_agent.sub_agents.ops import OpsAgent
-    from agent_infra_agent.sub_agents.data import DataAgent
     from agent_infra_agent.models import AgentType, TaskDefinition
-    from agent_infra_agent.evolution.engine import EvolutionEngine
+    from agent_infra_agent.sub_agents.code_agent import CodeAgent
+    from agent_infra_agent.sub_agents.data import DataAgent
+    from agent_infra_agent.sub_agents.ops import OpsAgent
+    from agent_infra_agent.sub_agents.research import ResearchAgent
     SUB_AGENTS_AVAILABLE = True
 except ImportError:
     SUB_AGENTS_AVAILABLE = False

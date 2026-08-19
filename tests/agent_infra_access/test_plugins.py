@@ -1,8 +1,9 @@
 """Plugin 模块测试用例"""
 import pytest
-from agent_infra_access.plugins.base import BasePlugin, PluginType, PluginMetadata
-from agent_infra_access.plugins.registry import PluginRegistry
+
+from agent_infra_access.plugins.base import BasePlugin, PluginMetadata, PluginType
 from agent_infra_access.plugins.manager import PluginManager
+from agent_infra_access.plugins.registry import PluginRegistry
 
 
 class MockPlugin(BasePlugin):
@@ -40,7 +41,7 @@ class TestPluginRegistry:
         registry = PluginRegistry()
         plugin = MockPlugin()
         registry.register(plugin)
-        
+
         with pytest.raises(ValueError, match="插件已存在"):
             registry.register(plugin)
 
@@ -57,7 +58,7 @@ class TestPluginRegistry:
         registry = PluginRegistry()
         plugin1 = MockPlugin()
         registry.register(plugin1)
-        
+
         all_plugins = registry.list()
         assert "mock_plugin" in all_plugins
 
@@ -66,10 +67,10 @@ class TestPluginRegistry:
         registry = PluginRegistry()
         plugin = MockPlugin()
         registry.register(plugin)
-        
+
         tool_plugins = registry.list(PluginType.TOOL)
         assert "mock_plugin" in tool_plugins
-        
+
         channel_plugins = registry.list(PluginType.CHANNEL)
         assert "mock_plugin" not in channel_plugins
 
@@ -78,7 +79,7 @@ class TestPluginRegistry:
         registry = PluginRegistry()
         plugin = MockPlugin()
         registry.register(plugin)
-        
+
         metadata = registry.get_metadata("mock_plugin")
         assert metadata is not None
         assert metadata.name == "mock_plugin"
@@ -93,7 +94,7 @@ class TestPluginManager:
         """测试加载插件"""
         manager = PluginManager()
         manager.register_loader(PluginType.TOOL, self.mock_loader)
-        
+
         plugin = await manager.load_plugin("mock_plugin", PluginType.TOOL, {"key": "value"})
         assert plugin is not None
         assert plugin.enabled
@@ -104,7 +105,7 @@ class TestPluginManager:
         """测试关闭插件"""
         manager = PluginManager()
         manager.register_loader(PluginType.TOOL, self.mock_loader)
-        
+
         plugin = await manager.load_plugin("mock_plugin", PluginType.TOOL)
         await manager.shutdown_plugin("mock_plugin")
         assert not plugin.enabled
@@ -114,13 +115,13 @@ class TestPluginManager:
         """测试启用禁用插件"""
         manager = PluginManager()
         manager.register_loader(PluginType.TOOL, self.mock_loader)
-        
+
         plugin = await manager.load_plugin("mock_plugin", PluginType.TOOL)
         assert plugin.enabled
-        
+
         await manager.disable_plugin("mock_plugin")
         assert not plugin.enabled
-        
+
         await manager.enable_plugin("mock_plugin")
         assert plugin.enabled
 
@@ -129,10 +130,10 @@ class TestPluginManager:
         """测试重新加载插件"""
         manager = PluginManager()
         manager.register_loader(PluginType.TOOL, self.mock_loader)
-        
+
         plugin = await manager.load_plugin("mock_plugin", PluginType.TOOL, {"key": "value1"})
         assert plugin.config.get("key") == "value1"
-        
+
         success = await manager.reload_plugin("mock_plugin")
         assert success
 
@@ -142,7 +143,7 @@ class TestPluginManager:
         plugin = MockPlugin()
         plugin.enable()
         manager.registry.register(plugin)
-        
+
         plugins = manager.list_plugins()
         assert len(plugins) == 1
         assert plugins[0]["name"] == "mock_plugin"

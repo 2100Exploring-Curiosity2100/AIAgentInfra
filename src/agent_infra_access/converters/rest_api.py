@@ -1,10 +1,10 @@
-from uuid import UUID
 from typing import Any
+from uuid import UUID
 
 from pydantic import BaseModel
 
+from ..models import ChannelType, Message, MessageRole, User
 from .base import BaseConverter
-from ..models import Message, User, ChannelType, MessageRole
 
 
 class RestAPIMessage(BaseModel):

@@ -1,24 +1,21 @@
 import asyncio
-import sys
 from uuid import UUID
-from typing import Optional
 
 import click
 from rich.console import Console
 from rich.markdown import Markdown
-from rich.prompt import Prompt
 from rich.panel import Panel
+from rich.prompt import Prompt
 
 from ..config import Settings
-from ..models import User, ChannelType
-from ..session.manager import SessionManager
-from ..session.store import InMemorySessionStore
-from ..session.message_store import InMemoryMessageStore
-from ..routing.engine import RoutingEngine
-from ..routing.rule_based_router import RuleBasedRouter
-from ..routing.mock_downstream import MockDownstreamService
 from ..converters.cli import CLIMessage
-
+from ..models import ChannelType, User
+from ..routing.engine import RoutingEngine
+from ..routing.mock_downstream import MockDownstreamService
+from ..routing.rule_based_router import RuleBasedRouter
+from ..session.manager import SessionManager
+from ..session.message_store import InMemoryMessageStore
+from ..session.store import InMemorySessionStore
 
 console = Console()
 
@@ -38,7 +35,7 @@ class CLIController:
             session_manager=self.session_manager,
             message_store=self.message_store
         )
-        self.current_session_id: Optional[UUID] = None
+        self.current_session_id: UUID | None = None
 
     async def process_message(self, content: str) -> str:
         cli_message = CLIMessage(content=content)
@@ -82,7 +79,7 @@ def cli():
 
 @cli.command()
 @click.argument("message", required=False)
-def chat(message: Optional[str]):
+def chat(message: str | None):
     if message:
         asyncio.run(handle_batch_message(message))
     else:
@@ -95,8 +92,13 @@ async def handle_batch_message(message: str):
 
 
 async def handle_interactive_chat():
-    console.print(Panel(Markdown("Welcome to **OpenClaw** CLI! Type your messages below. Type `exit` to quit, `sessions` to list sessions, `switch <id>` to switch session, `delete <id>` to delete session."), title="OpenClaw - Interactive Mode"))
-    
+    welcome_text = (
+        "Welcome to **OpenClaw** CLI! Type your messages below. "
+        "Type `exit` to quit, `sessions` to list sessions, "
+        "`switch <id>` to switch session, `delete <id>` to delete session."
+    )
+    console.print(Panel(Markdown(welcome_text), title="OpenClaw - Interactive Mode"))
+
     while True:
         try:
             user_input = Prompt.ask("[bold blue]You[/bold blue]")

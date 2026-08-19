@@ -1,6 +1,7 @@
-from datetime import datetime, timezone
+from datetime import datetime
 from enum import Enum
-from typing import Any, Dict, List, Optional
+from typing import Any
+
 from pydantic import BaseModel, Field
 
 from agent_infra_access.models import ChannelType
@@ -10,10 +11,10 @@ class ContextData(BaseModel):
     """上下文数据模型"""
     session_id: str = Field(..., description="会话ID")
     channel_type: ChannelType = Field(..., description="渠道类型")
-    user_id: Optional[str] = Field(None, description="用户ID")
-    user_name: Optional[str] = Field(None, description="用户名")
-    user_roles: List[str] = Field(default_factory=list, description="用户角色列表")
-    metadata: Dict[str, Any] = Field(default_factory=dict, description="额外元数据")
+    user_id: str | None = Field(None, description="用户ID")
+    user_name: str | None = Field(None, description="用户名")
+    user_roles: list[str] = Field(default_factory=list, description="用户角色列表")
+    metadata: dict[str, Any] = Field(default_factory=dict, description="额外元数据")
     created_at: datetime = Field(default_factory=datetime.now, description="创建时间")
     last_updated: datetime = Field(default_factory=datetime.now, description="最后更新时间")
 
@@ -35,10 +36,10 @@ class ExecutionContext:
         self,
         session_id: str,
         channel_type: ChannelType,
-        user_id: Optional[str] = None,
-        user_name: Optional[str] = None,
-        user_roles: Optional[List[str]] = None,
-        metadata: Optional[Dict[str, Any]] = None,
+        user_id: str | None = None,
+        user_name: str | None = None,
+        user_roles: list[str] | None = None,
+        metadata: dict[str, Any] | None = None,
     ):
         self._data = ContextData(
             session_id=session_id,
@@ -48,8 +49,8 @@ class ExecutionContext:
             user_roles=user_roles or [],
             metadata=metadata or {},
         )
-        self._tool_params: Dict[str, Any] = {}
-        self._execution_history: List[Dict[str, Any]] = []
+        self._tool_params: dict[str, Any] = {}
+        self._execution_history: list[dict[str, Any]] = []
 
     @property
     def session_id(self) -> str:
@@ -62,22 +63,22 @@ class ExecutionContext:
         return self._data.channel_type
 
     @property
-    def user_id(self) -> Optional[str]:
+    def user_id(self) -> str | None:
         """获取用户ID"""
         return self._data.user_id
 
     @property
-    def user_name(self) -> Optional[str]:
+    def user_name(self) -> str | None:
         """获取用户名"""
         return self._data.user_name
 
     @property
-    def user_roles(self) -> List[str]:
+    def user_roles(self) -> list[str]:
         """获取用户角色列表"""
         return self._data.user_roles
 
     @property
-    def metadata(self) -> Dict[str, Any]:
+    def metadata(self) -> dict[str, Any]:
         """获取元数据"""
         return self._data.metadata
 
@@ -101,7 +102,7 @@ class ExecutionContext:
         """获取元数据值"""
         return self._data.metadata.get(key, default)
 
-    def set_tool_params(self, params: Dict[str, Any]) -> None:
+    def set_tool_params(self, params: dict[str, Any]) -> None:
         """设置工具执行参数"""
         self._tool_params = params
 
@@ -109,7 +110,7 @@ class ExecutionContext:
         """获取工具参数"""
         return self._tool_params.get(key, default)
 
-    def record_execution(self, tool_name: str, params: Dict[str, Any], result: Any) -> None:
+    def record_execution(self, tool_name: str, params: dict[str, Any], result: Any) -> None:
         """记录工具执行历史"""
         self._execution_history.append({
             "tool_name": tool_name,
@@ -118,15 +119,19 @@ class ExecutionContext:
             "timestamp": datetime.now().isoformat(),
         })
 
-    def get_execution_history(self) -> List[Dict[str, Any]]:
+    def get_execution_history(self) -> list[dict[str, Any]]:
         """获取执行历史"""
         return self._execution_history.copy()
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """转换为字典"""
         return {
             "session_id": self.session_id,
-            "channel_type": self.channel_type.value if isinstance(self.channel_type, Enum) else self.channel_type,
+            "channel_type": (
+                self.channel_type.value
+                if isinstance(self.channel_type, Enum)
+                else self.channel_type
+            ),
             "user_id": self.user_id,
             "user_name": self.user_name,
             "user_roles": self.user_roles,
@@ -135,7 +140,7 @@ class ExecutionContext:
             "last_updated": self._data.last_updated.isoformat(),
         }
 
-    def to_tool_context(self) -> Dict[str, Any]:
+    def to_tool_context(self) -> dict[str, Any]:
         """转换为工具执行上下文格式
 
         将执行上下文转换为可供工具使用的字典格式，
@@ -143,7 +148,11 @@ class ExecutionContext:
         """
         return {
             "session_id": self.session_id,
-            "channel": self.channel_type.value if isinstance(self.channel_type, Enum) else self.channel_type,
+            "channel": (
+                self.channel_type.value
+                if isinstance(self.channel_type, Enum)
+                else self.channel_type
+            ),
             "user": {
                 "id": self.user_id,
                 "name": self.user_name,

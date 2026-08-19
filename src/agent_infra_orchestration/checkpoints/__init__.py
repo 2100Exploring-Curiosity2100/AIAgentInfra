@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import Any
 
 from langgraph.checkpoint.base import BaseCheckpointSaver
 
@@ -13,7 +13,7 @@ except ImportError:
 
 def create_checkpointer(
     backend: str = "sqlite",
-    **kwargs,
+    **kwargs: Any,
 ) -> BaseCheckpointSaver:
     if backend == "sqlite":
         return create_sqlite_checkpointer(**kwargs)
@@ -25,4 +25,6 @@ def create_checkpointer(
             )
         return create_redis_checkpointer(**kwargs)
     else:
-        raise ValueError(f"Unsupported backend: {backend}. Supported backends: sqlite, redis (optional)")
+        raise ValueError(
+            f"Unsupported backend: {backend}. Supported backends: sqlite, redis (optional)"
+        )

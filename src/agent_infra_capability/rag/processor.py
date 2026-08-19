@@ -1,5 +1,4 @@
 import re
-from typing import Dict, List
 
 import structlog
 
@@ -16,7 +15,7 @@ class DocumentProcessor:
         document: RAGDocument,
         chunk_size: int = 512,
         overlap: int = 64,
-    ) -> List[RAGChunk]:
+    ) -> list[RAGChunk]:
         """将文档分块"""
         content = self.clean_text(document.content)
         chunks = []
@@ -66,7 +65,7 @@ class DocumentProcessor:
         text = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", text)
         return text
 
-    def extract_metadata(self, document: RAGDocument) -> Dict:
+    def extract_metadata(self, document: RAGDocument) -> dict:
         """提取文档元数据"""
         metadata = {
             "document_id": document.id,

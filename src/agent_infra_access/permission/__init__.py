@@ -5,12 +5,13 @@
 from .models import (
     Permission,
     PermissionType,
-    Role,
     RiskLevel,
     RiskTolerance,
+    Role,
     UserPermission,
 )
-from .rbac import RBACEngine, PermissionChecker
+from .policy import PolicyEffect, PolicyEngine, PolicyRule
+from .rbac import PermissionChecker, RBACEngine
 from .risk import RiskAssessor, RiskToleranceConfig
 
 __all__ = [
@@ -22,6 +23,9 @@ __all__ = [
     "UserPermission",
     "RBACEngine",
     "PermissionChecker",
+    "PolicyEffect",
+    "PolicyEngine",
+    "PolicyRule",
     "RiskAssessor",
     "RiskToleranceConfig",
 ]

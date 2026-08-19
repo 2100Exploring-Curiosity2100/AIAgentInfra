@@ -1,8 +1,8 @@
 from .base import BaseMemory
-from .short_term import ShortTermMemory
 from .episodic import EpisodicMemory
-from .semantic import SemanticMemory
 from .manager import MemoryManager
+from .semantic import SemanticMemory
+from .short_term import ShortTermMemory
 
 __all__ = [
     "BaseMemory",

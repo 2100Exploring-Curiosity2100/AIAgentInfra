@@ -1,0 +1,44 @@
+# 持续集成：push / PR 触发，执行 lint + 测试
+name: CI
+
+on:
+  push:
+    branches: ["main", "master"]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: 安装依赖（含 dev）
+        run: uv sync --extra dev
+
+      - name: Ruff 代码检查
+        run: uv run ruff check src tests
+
+      - name: Mypy 类型检查（容忍现有基线）
+        run: uv run mypy src
+        continue-on-error: true
+
+      # 依赖漏洞扫描：仅告警不阻断（漏洞库更新可能引入误报，人工评估后修复）
+      - name: pip-audit 依赖漏洞扫描
+        run: uv run --with pip-audit pip-audit
+        continue-on-error: true
+
+      - name: 运行测试（含覆盖率）
+        run: uv run pytest tests/ --cov=src --cov-report=xml
+
+      # 覆盖率报告仅存档供查阅，暂不设置覆盖率门槛
+      - name: 上传覆盖率报告
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-xml
+          path: coverage.xml

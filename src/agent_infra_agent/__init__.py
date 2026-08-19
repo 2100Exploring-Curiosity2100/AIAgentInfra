@@ -12,8 +12,22 @@ from agent_infra_agent.models import (
     TaskDefinition,
 )
 from agent_infra_agent.registry import AgentRegistry
+from agent_infra_agent.runtime import (
+    AgentRuntime,
+    AgentRuntimeConfig,
+    AgentRuntimeInfo,
+    AgentStateSnapshot,
+    AgentStateStore,
+    InMemoryAgentStateStore,
+    RedisAgentStateStore,
+    RuntimeAgentStatus,
+    RuntimeContext,
+    RuntimeQuota,
+    create_agent_runtime,
+    create_agent_state_store,
+)
 
-__version__ = "0.1.0"
+__version__ = "0.3.0"
 
 __all__ = [
     "BaseAgent",
@@ -28,4 +42,16 @@ __all__ = [
     "PBCTaskStatus",
     "TaskDefinition",
     "AgentRegistry",
+    "AgentRuntime",
+    "AgentRuntimeConfig",
+    "AgentRuntimeInfo",
+    "RuntimeAgentStatus",
+    "create_agent_runtime",
+    "RuntimeContext",
+    "RuntimeQuota",
+    "AgentStateSnapshot",
+    "AgentStateStore",
+    "InMemoryAgentStateStore",
+    "RedisAgentStateStore",
+    "create_agent_state_store",
 ]

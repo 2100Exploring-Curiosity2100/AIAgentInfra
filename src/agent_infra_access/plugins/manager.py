@@ -1,6 +1,6 @@
 import asyncio
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import structlog
 
@@ -16,10 +16,10 @@ class PluginManager:
     负责插件的动态加载、初始化、启停管理
     """
 
-    def __init__(self, plugin_dir: Optional[str] = None):
+    def __init__(self, plugin_dir: str | None = None):
         self._registry = PluginRegistry()
         self._plugin_dir = Path(plugin_dir) if plugin_dir else None
-        self._loaders: Dict[PluginType, Any] = {}
+        self._loaders: dict[PluginType, Any] = {}
         self._lock = asyncio.Lock()
 
     @property
@@ -40,9 +40,9 @@ class PluginManager:
         self,
         name: str,
         plugin_type: PluginType,
-        config: Optional[Dict[str, Any]] = None,
+        config: dict[str, Any] | None = None,
         **kwargs,
-    ) -> Optional[BasePlugin]:
+    ) -> BasePlugin | None:
         """加载插件
 
         Args:
@@ -65,7 +65,9 @@ class PluginManager:
                 return None
 
             try:
-                plugin = await loader(name=name, plugin_type=plugin_type, config=config or {}, **kwargs)
+                plugin = await loader(
+                    name=name, plugin_type=plugin_type, config=config or {}, **kwargs
+                )
                 if plugin:
                     await self.initialize_plugin(plugin, config or {})
                     self._registry.register(plugin)
@@ -76,7 +78,7 @@ class PluginManager:
 
             return None
 
-    async def initialize_plugin(self, plugin: BasePlugin, config: Dict[str, Any]) -> None:
+    async def initialize_plugin(self, plugin: BasePlugin, config: dict[str, Any]) -> None:
         """初始化插件
 
         Args:
@@ -170,7 +172,7 @@ class PluginManager:
         loaded = await self.load_plugin(name, plugin_type, config)
         return loaded is not None
 
-    def list_plugins(self, plugin_type: Optional[PluginType] = None) -> List[Dict[str, Any]]:
+    def list_plugins(self, plugin_type: PluginType | None = None) -> list[dict[str, Any]]:
         """列出插件信息
 
         Args:

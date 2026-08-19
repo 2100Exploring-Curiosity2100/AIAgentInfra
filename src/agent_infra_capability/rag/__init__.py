@@ -1,12 +1,14 @@
 from .base import BaseRAGEngine
-from .processor import DocumentProcessor
-from .pipeline import EmbeddingPipeline
-from .retriever import SemanticRetriever
+from .cache import EmbeddingCache
 from .injector import ContextInjector
+from .pipeline import EmbeddingPipeline
+from .processor import DocumentProcessor
+from .retriever import SemanticRetriever
 
 __all__ = [
     "BaseRAGEngine",
     "DocumentProcessor",
+    "EmbeddingCache",
     "EmbeddingPipeline",
     "SemanticRetriever",
     "ContextInjector",

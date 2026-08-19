@@ -1,23 +1,58 @@
-__version__ = "0.1.0"
+__version__ = "0.3.0"
 
+from .compute import (
+    BaseComputeManager,
+    CubeSandboxManager,
+    DockerSandboxManager,
+    K8sJobManager,
+    QuotaManager,
+    ResourceQuota,
+    create_compute_manager,
+)
+from .config import InfrastructureSettings
+from .graph_db import (
+    BaseGraphStore,
+    GraphEdge,
+    GraphNode,
+    InMemoryGraphStore,
+    NebulaGraphStore,
+    Neo4jGraphStore,
+    create_graph_store,
+)
+from .llm import AnthropicProvider, BaseLLMProvider, LLMRouter, LocalProvider, OpenAIProvider
+from .llm_ops import (
+    CostAwareSelector,
+    ExperimentTracker,
+    ExperimentVariant,
+    ModelTier,
+    PromptRegistry,
+    PromptVersion,
+    TierModel,
+)
 from .models import (
     ComputeConfig,
+    GraphDBConfig,
     InfrastructureConfig,
+    LLMOpsConfig,
     LLMProviderConfig,
     LLMRouterConfig,
     StorageConfig,
     VectorDBConfig,
 )
-from .config import InfrastructureSettings
-from .llm import BaseLLMProvider, LLMRouter, OpenAIProvider, AnthropicProvider, LocalProvider
+from .storage import (
+    BaseCacheStore,
+    BaseRelationalStore,
+    PostgreSQLStore,
+    RedisCacheStore,
+    StorageManager,
+)
 from .vector_db import BaseVectorStore, InMemoryVectorStore, SearchResult, create_vector_store
-from .storage import BaseRelationalStore, BaseCacheStore, PostgreSQLStore, RedisCacheStore, StorageManager
-from .compute import BaseComputeManager, DockerSandboxManager, QuotaManager, ResourceQuota
 
 __all__ = [
     "LLMProviderConfig",
     "LLMRouterConfig",
     "VectorDBConfig",
+    "GraphDBConfig",
     "StorageConfig",
     "ComputeConfig",
     "InfrastructureConfig",
@@ -31,6 +66,13 @@ __all__ = [
     "InMemoryVectorStore",
     "SearchResult",
     "create_vector_store",
+    "BaseGraphStore",
+    "GraphNode",
+    "GraphEdge",
+    "InMemoryGraphStore",
+    "Neo4jGraphStore",
+    "NebulaGraphStore",
+    "create_graph_store",
     "BaseRelationalStore",
     "BaseCacheStore",
     "PostgreSQLStore",
@@ -40,4 +82,15 @@ __all__ = [
     "DockerSandboxManager",
     "QuotaManager",
     "ResourceQuota",
+    "CubeSandboxManager",
+    "K8sJobManager",
+    "create_compute_manager",
+    "LLMOpsConfig",
+    "CostAwareSelector",
+    "ModelTier",
+    "TierModel",
+    "PromptRegistry",
+    "PromptVersion",
+    "ExperimentTracker",
+    "ExperimentVariant",
 ]

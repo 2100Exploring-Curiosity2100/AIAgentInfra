@@ -1,9 +1,8 @@
-import asyncio
 from uuid import uuid4
 
 import pytest
 
-from agent_infra_access.models import Message, User, ChannelType, MessageRole
+from agent_infra_access.models import ChannelType, Message, MessageRole, User
 from agent_infra_access.routing.engine import RoutingEngine
 from agent_infra_access.routing.mock_downstream import MockDownstreamService
 from agent_infra_access.routing.rule_based_router import RuleBasedRouter
@@ -40,7 +39,7 @@ async def test_access_orchestration_integration():
     # Test message processing
     test_message = "Hello, can you help me?"
     channel_type = ChannelType.WEB_PORTAL
-    
+
     # Use WebPortalMessage for testing
     from agent_infra_access.converters.web_portal import WebPortalMessage
     channel_message = WebPortalMessage(content=test_message)

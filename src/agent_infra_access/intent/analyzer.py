@@ -1,6 +1,5 @@
 import re
 from enum import Enum
-from typing import List, Optional
 
 from pydantic import BaseModel
 
@@ -20,7 +19,7 @@ class IntentResult(BaseModel):
     confidence: float = 0.0
     original_text: str = ""
     parameters: dict = {}
-    matched_keywords: List[str] = []
+    matched_keywords: list[str] = []
 
 
 class IntentAnalyzer:
@@ -73,11 +72,15 @@ class IntentAnalyzer:
         self._stop_patterns_cn = [re.compile(p) for p in self.STOP_PATTERNS_CN]
         self._stop_patterns_en = [re.compile(p, re.IGNORECASE) for p in self.STOP_PATTERNS_EN]
         self._correction_patterns_cn = [re.compile(p) for p in self.CORRECTION_PATTERNS_CN]
-        self._correction_patterns_en = [re.compile(p, re.IGNORECASE) for p in self.CORRECTION_PATTERNS_EN]
+        self._correction_patterns_en = [
+            re.compile(p, re.IGNORECASE) for p in self.CORRECTION_PATTERNS_EN
+        ]
         self._append_patterns_cn = [re.compile(p) for p in self.APPEND_PATTERNS_CN]
         self._append_patterns_en = [re.compile(p, re.IGNORECASE) for p in self.APPEND_PATTERNS_EN]
         self._continue_patterns_cn = [re.compile(p) for p in self.CONTINUE_PATTERNS_CN]
-        self._continue_patterns_en = [re.compile(p, re.IGNORECASE) for p in self.CONTINUE_PATTERNS_EN]
+        self._continue_patterns_en = [
+            re.compile(p, re.IGNORECASE) for p in self.CONTINUE_PATTERNS_EN
+        ]
 
     def analyze(self, text: str) -> IntentResult:
         """分析用户输入，识别意图
@@ -122,8 +125,8 @@ class IntentAnalyzer:
     def _match_intent(
         self,
         text: str,
-        cn_patterns: List[re.Pattern],
-        en_patterns: List[re.Pattern],
+        cn_patterns: list[re.Pattern],
+        en_patterns: list[re.Pattern],
     ) -> bool:
         """匹配意图模式"""
         for pattern in cn_patterns:

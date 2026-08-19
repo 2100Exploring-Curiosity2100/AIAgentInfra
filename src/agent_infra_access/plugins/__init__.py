@@ -6,9 +6,9 @@
 - Skill 插件：扩展新的技能
 - Agent 插件：扩展新的 Agent 类型
 """
-from .base import BasePlugin, PluginType, PluginMetadata
-from .registry import PluginRegistry, PluginRegistration
+from .base import BasePlugin, PluginMetadata, PluginType
 from .manager import PluginManager
+from .registry import PluginRegistration, PluginRegistry
 
 __all__ = [
     "BasePlugin",

@@ -1,5 +1,5 @@
 from enum import Enum
-from typing import Any, Dict, List, Optional
+from typing import Any
 from uuid import uuid4
 
 from pydantic import BaseModel, Field
@@ -41,10 +41,10 @@ class AgentConfig(BaseModel):
     agent_type: AgentType = Field(default=AgentType.GENERAL, description="Agent 类型")
     name: str = Field(default="Unnamed Agent", description="Agent 名称")
     description: str = Field(default="", description="Agent 描述")
-    capabilities: List[str] = Field(default_factory=list, description="Agent 能力列表")
+    capabilities: list[str] = Field(default_factory=list, description="Agent 能力列表")
     max_retries: int = Field(default=3, description="最大重试次数")
     timeout: int = Field(default=300, description="超时时间（秒）")
-    metadata: Dict[str, Any] = Field(default_factory=dict, description="额外元数据")
+    metadata: dict[str, Any] = Field(default_factory=dict, description="额外元数据")
 
 
 class AgentContext(BaseModel):
@@ -52,10 +52,10 @@ class AgentContext(BaseModel):
     context_id: str = Field(default_factory=lambda: str(uuid4()), description="上下文唯一标识")
     agent_id: str = Field(..., description="所属 Agent 的标识")
     session_id: str = Field(..., description="会话标识")
-    messages: List[Dict[str, Any]] = Field(default_factory=list, description="消息列表")
-    tools: List[str] = Field(default_factory=list, description="可用工具列表")
-    memory_ref: Optional[str] = Field(default=None, description="记忆存储引用")
-    metadata: Dict[str, Any] = Field(default_factory=dict, description="额外元数据")
+    messages: list[dict[str, Any]] = Field(default_factory=list, description="消息列表")
+    tools: list[str] = Field(default_factory=list, description="可用工具列表")
+    memory_ref: str | None = Field(default=None, description="记忆存储引用")
+    metadata: dict[str, Any] = Field(default_factory=dict, description="额外元数据")
 
 
 class AgentResult(BaseModel):
@@ -64,9 +64,9 @@ class AgentResult(BaseModel):
     task_id: str = Field(..., description="任务标识")
     status: AgentStatus = Field(default=AgentStatus.COMPLETED, description="执行状态")
     output: Any = Field(default=None, description="执行输出")
-    error: Optional[str] = Field(default=None, description="错误信息")
+    error: str | None = Field(default=None, description="错误信息")
     duration_ms: int = Field(default=0, description="执行耗时（毫秒）")
-    metadata: Dict[str, Any] = Field(default_factory=dict, description="额外元数据")
+    metadata: dict[str, Any] = Field(default_factory=dict, description="额外元数据")
 
 
 class TaskDefinition(BaseModel):
@@ -75,9 +75,9 @@ class TaskDefinition(BaseModel):
     task_type: AgentType = Field(default=AgentType.GENERAL, description="任务类型")
     description: str = Field(..., description="任务描述")
     input_data: Any = Field(default=None, description="任务输入数据")
-    dependencies: List[str] = Field(default_factory=list, description="依赖任务列表")
+    dependencies: list[str] = Field(default_factory=list, description="依赖任务列表")
     priority: int = Field(default=0, description="优先级，数值越高优先级越高")
-    metadata: Dict[str, Any] = Field(default_factory=dict, description="额外元数据")
+    metadata: dict[str, Any] = Field(default_factory=dict, description="额外元数据")
 
 
 class TodoStatus(str, Enum):
@@ -99,7 +99,7 @@ class HermesAgentConfig(AgentConfig):
     """HermesAgent 专用配置
 
     v0.2.0 新增：
-    - kanban_enabled: Kanban 多代理协作（v0.13.0）
+    - kanban_enabled: Kanban 多代理协作（对齐 HermesAgent v0.20.3）
     - goal_enabled: 目标锁定机制（/goal）
     - active_memory_enabled: 主动记忆机制
     """
@@ -119,16 +119,16 @@ class SessionRecord(BaseModel):
     agent_id: str = Field(..., description="Agent 标识")
     messages_summary: str = Field(default="", description="消息摘要")
     timestamp: str = Field(default="", description="时间戳")
-    metadata: Dict[str, Any] = Field(default_factory=dict, description="额外元数据")
+    metadata: dict[str, Any] = Field(default_factory=dict, description="额外元数据")
 
 
 class PBCTask(BaseModel):
     """PBC 子任务模型"""
     task_id: str = Field(default_factory=lambda: str(uuid4()), description="子任务唯一标识")
     description: str = Field(..., description="子任务描述")
-    test_code: Optional[str] = Field(default=None, description="测试代码")
-    impl_code: Optional[str] = Field(default=None, description="实现代码")
-    review_result: Optional[str] = Field(default=None, description="审查结果")
+    test_code: str | None = Field(default=None, description="测试代码")
+    impl_code: str | None = Field(default=None, description="实现代码")
+    review_result: str | None = Field(default=None, description="审查结果")
     status: PBCTaskStatus = Field(default=PBCTaskStatus.PLANNED, description="子任务状态")
 
 
@@ -136,5 +136,5 @@ class PBCPlan(BaseModel):
     """PBC 计划模型"""
     plan_id: str = Field(default_factory=lambda: str(uuid4()), description="计划唯一标识")
     task_description: str = Field(..., description="任务描述")
-    subtasks: List[PBCTask] = Field(default_factory=list, description="子任务列表")
+    subtasks: list[PBCTask] = Field(default_factory=list, description="子任务列表")
     status: str = Field(default="planned", description="计划状态")

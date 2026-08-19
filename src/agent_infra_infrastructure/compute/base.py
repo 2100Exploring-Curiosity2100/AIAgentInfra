@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from typing import Any, Dict, Optional
+from typing import Any
 
 
 class BaseComputeManager(ABC):
@@ -10,13 +10,13 @@ class BaseComputeManager(ABC):
         self,
         code: str,
         language: str = "python",
-        timeout: Optional[int] = None,
+        timeout: int | None = None,
     ) -> str:
         """在沙箱中执行代码"""
         pass
 
     @abstractmethod
-    async def create_sandbox(self, config: Optional[Dict[str, Any]] = None) -> str:
+    async def create_sandbox(self, config: dict[str, Any] | None = None) -> str:
         """创建沙箱环境，返回沙箱 ID"""
         pass
 

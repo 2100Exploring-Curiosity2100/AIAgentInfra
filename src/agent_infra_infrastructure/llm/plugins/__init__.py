@@ -1,10 +1,14 @@
 """LLM Provider 插件化架构
 
-灵感来源：HermesAgent v0.13.0 ProviderProfile ABC
+灵感来源：HermesAgent v0.20.3 ProviderProfile ABC
 核心能力：第三方 Provider 可通过插件方式接入，无需修改核心代码
+
+上游演进参考（v0.13.0 → v0.20.3）：
+- v0.18.0：新增 Google Vertex AI 提供商（OAuth 令牌自动刷新）
+- v0.19.0：新增 Fireworks / DeepInfra 提供商，支持推理力度 max/ultra 档
 """
 from abc import ABC, abstractmethod
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import structlog
 
@@ -36,7 +40,7 @@ class ProviderProfile(ABC):
         """根据配置创建 Provider 实例"""
         ...
 
-    def supported_models(self) -> List[str]:
+    def supported_models(self) -> list[str]:
         """返回支持的模型列表（可选实现）"""
         return []
 
@@ -44,7 +48,7 @@ class ProviderProfile(ABC):
         """验证配置是否有效（可选实现）"""
         return True
 
-    def default_config(self) -> Dict[str, Any]:
+    def default_config(self) -> dict[str, Any]:
         """返回默认配置（可选实现）"""
         return {}
 
@@ -56,7 +60,7 @@ class ProviderPluginRegistry:
     """
 
     def __init__(self):
-        self._profiles: Dict[str, ProviderProfile] = {}
+        self._profiles: dict[str, ProviderProfile] = {}
         self._logger = logger.bind(component="ProviderPluginRegistry")
 
     def register(self, profile: ProviderProfile) -> None:
@@ -79,7 +83,7 @@ class ProviderPluginRegistry:
             return True
         return False
 
-    def get_profile(self, name: str) -> Optional[ProviderProfile]:
+    def get_profile(self, name: str) -> ProviderProfile | None:
         """获取 Provider 插件"""
         return self._profiles.get(name)
 
@@ -87,7 +91,7 @@ class ProviderPluginRegistry:
         self,
         name: str,
         config: LLMProviderConfig,
-    ) -> Optional[BaseLLMProvider]:
+    ) -> BaseLLMProvider | None:
         """通过插件名创建 Provider 实例"""
         profile = self._profiles.get(name)
         if profile is None:
@@ -100,7 +104,7 @@ class ProviderPluginRegistry:
 
         return profile.create_provider(config)
 
-    def list_providers(self) -> List[Dict[str, Any]]:
+    def list_providers(self) -> list[dict[str, Any]]:
         """列出所有已注册的 Provider 插件"""
         return [
             {
@@ -120,6 +124,7 @@ class ProviderPluginRegistry:
         try:
             import importlib
             import pkgutil
+
             import agent_infra_infrastructure.llm.plugins.model_providers as pkg
 
             for importer, modname, ispkg in pkgutil.iter_modules(pkg.__path__):

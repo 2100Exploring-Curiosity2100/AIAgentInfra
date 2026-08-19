@@ -1,14 +1,22 @@
 from datetime import datetime, timezone
-from typing import TYPE_CHECKING, Any, Dict, List, Optional
+from collections import OrderedDict
+from typing import TYPE_CHECKING, Any
+import asyncio
+import uuid
 
 import structlog
 
 from agent_infra_agent.base import BaseAgent
 from agent_infra_agent.config import AgentSettings
-from agent_infra_agent.models import (
-    AgentType, TaskDefinition, AgentResult, TodoItem, TodoStatus, HermesAgentConfig
-)
 from agent_infra_agent.evolution.engine import EvolutionEngine
+from agent_infra_agent.models import (
+    AgentResult,
+    AgentType,
+    HermesAgentConfig,
+    TaskDefinition,
+    TodoItem,
+    TodoStatus,
+)
 
 if TYPE_CHECKING:
     from agent_infra_agent.sub_agents.dispatcher import SubAgentDispatcher
@@ -26,12 +34,14 @@ class HermesAgent(BaseAgent):
     - 会话搜索：搜索历史会话获取跨会话上下文
     - write_todos：DeepAgents 风格的任务分解
     - 子代理委派：将子任务委派给其他专业代理
-    - Kanban 协作：多代理看板协作（v0.13.0）
-    - 目标锁定：/goal 机制保持聚焦（v0.13.0）
+    - Kanban 协作：多代理看板协作（对齐 HermesAgent v0.20.3）
+    - 目标锁定：/goal 机制保持聚焦（对齐 HermesAgent v0.20.3）
     - 主动记忆：对话前自动召回相关记忆
     """
 
-    def __init__(self, config: Optional[HermesAgentConfig] = None, settings: Optional[AgentSettings] = None):
+    def __init__(
+        self, config: HermesAgentConfig | None = None, settings: AgentSettings | None = None
+    ):
         hermes_config = config or HermesAgentConfig(
             agent_id="hermes_default",
             agent_type=AgentType.HERMES,
@@ -40,13 +50,20 @@ class HermesAgent(BaseAgent):
         )
         super().__init__(config=hermes_config, settings=settings)
         self._hermes_config = hermes_config
-        self._evolution_engine: Optional[EvolutionEngine] = None
-        self._dispatcher: Optional["SubAgentDispatcher"] = None
-        self._todos: List[TodoItem] = []
-        self._session_records: List[Dict[str, Any]] = []
-        self._kanban_manager: Optional[Any] = None
-        self._goal_manager: Optional[Any] = None
-        self._active_memory: Optional[Any] = None
+        self._evolution_engine: EvolutionEngine | None = None
+        self._dispatcher: SubAgentDispatcher | None = None
+        self._todos: list[TodoItem] = []
+        self._session_records: list[dict[str, Any]] = []
+        self._kanban_manager: Any | None = None
+        self._goal_manager: Any | None = None
+        self._active_memory: Any | None = None
+        # 后台异步子代理任务表（HermesAgent v0.17.0 delegate_task background）
+        self._background_tasks: dict[str, asyncio.Future] = {}
+        # 使用 OrderedDict 实现 LRU：超过上限后淘汰最久未访问的后台结果，避免内存无限增长
+        self._background_results: "OrderedDict[str, dict[str, Any]]" = OrderedDict()
+        # 会话/消息存储上限，避免无限增长（O3）
+        self._max_background_results: int = 1000
+        self._max_session_records: int = 1000
 
     @property
     def agent_type(self) -> AgentType:
@@ -61,7 +78,7 @@ class HermesAgent(BaseAgent):
         self._dispatcher = SubAgentDispatcher(settings=self._settings)
 
         if self._hermes_config.kanban_enabled:
-            from agent_infra_agent.kanban import KanbanManager, HeartbeatConfig
+            from agent_infra_agent.kanban import HeartbeatConfig, KanbanManager
             heartbeat_config = HeartbeatConfig(
                 interval_seconds=self._settings.KANBAN_HEARTBEAT_INTERVAL,
                 timeout_seconds=self._settings.KANBAN_ZOMBIE_TIMEOUT,
@@ -74,7 +91,11 @@ class HermesAgent(BaseAgent):
             self._goal_manager = GoalManager(max_active_goals=self._settings.GOAL_MAX_ACTIVE)
 
         if self._hermes_config.active_memory_enabled:
-            from agent_infra_capability.memory.active_memory import ActiveMemoryEngine, ActiveMemoryConfig, RecallMode
+            from agent_infra_capability.memory.active_memory import (
+                ActiveMemoryConfig,
+                ActiveMemoryEngine,
+                RecallMode,
+            )
             active_memory_config = ActiveMemoryConfig(
                 recall_mode=RecallMode(self._settings.ACTIVE_MEMORY_RECALL_MODE),
                 max_recall_items=self._settings.ACTIVE_MEMORY_MAX_RECALL,
@@ -89,8 +110,60 @@ class HermesAgent(BaseAgent):
             active_memory_enabled=self._hermes_config.active_memory_enabled,
         )
 
+    async def reload_settings(self) -> None:
+        """O7 热更新：重新从 .env 加载配置并应用到运行中的组件
+
+        无需重启进程即可使 Kanban 心跳参数、Goal 活跃上限、ActiveMemory 召回
+        参数等运行配置生效。仅在 initialize 之后、shutdown 之前有效。
+        """
+        # 重新加载磁盘上的最新配置
+        self._settings = AgentSettings.reload()
+        self._hermes_config = HermesAgentConfig.from_settings(self._settings)
+        self._logger.info("配置已从 .env 热重载", service=self._settings.SERVICE_NAME)
+
+        # 应用 Kanban 心跳配置
+        if self._kanban_manager is not None:
+            from agent_infra_agent.kanban import HeartbeatConfig
+            heartbeat_config = HeartbeatConfig(
+                interval_seconds=self._settings.KANBAN_HEARTBEAT_INTERVAL,
+                timeout_seconds=self._settings.KANBAN_ZOMBIE_TIMEOUT,
+            )
+            self._kanban_manager.update_config(heartbeat_config)
+
+        # 应用 Goal 活跃上限
+        if self._goal_manager is not None:
+            self._goal_manager.update_config(
+                max_active_goals=self._settings.GOAL_MAX_ACTIVE
+            )
+
+        # 应用 ActiveMemory 召回配置
+        if self._active_memory is not None:
+            from agent_infra_capability.memory.active_memory import (
+                ActiveMemoryConfig,
+                RecallMode,
+            )
+            active_memory_config = ActiveMemoryConfig(
+                recall_mode=RecallMode(self._settings.ACTIVE_MEMORY_RECALL_MODE),
+                max_recall_items=self._settings.ACTIVE_MEMORY_MAX_RECALL,
+            )
+            self._active_memory.update_config(active_memory_config)
+
     async def shutdown(self) -> None:
-        """关闭 HermesAgent"""
+        """关闭 HermesAgent
+
+        先取消仍在运行的后台子代理任务，避免 shutdown 后这些任务
+        访问已被置空的 _dispatcher / _active_memory 产生悬挂引用与日志噪声。
+        """
+        # 取消所有未完成的后台任务
+        pending = [t for t in self._background_tasks.values() if not t.done()]
+        for task in pending:
+            task.cancel()
+        if pending:
+            # 等待取消完成（忽略 CancelledError，避免向上抛到主流程）
+            await asyncio.gather(*pending, return_exceptions=True)
+        self._background_tasks.clear()
+        self._background_results.clear()
+
         if self._kanban_manager:
             await self._kanban_manager.stop()
         self._evolution_engine = None
@@ -125,14 +198,18 @@ class HermesAgent(BaseAgent):
 
         session_context = []
         if self._hermes_config.session_search_enabled and self._evolution_engine:
-            session_context = await self._evolution_engine.search_sessions(description, agent_id=self.agent_id, limit=3)
+            session_context = await self._evolution_engine.search_sessions(
+                description, agent_id=self.agent_id, limit=3
+            )
 
         todos = self.write_todos(description)
 
         result = {
             "task_id": task.task_id,
             "description": description,
-            "relevant_skills": [s.get("skill_id", s.get("name", "unknown")) for s in relevant_skills],
+            "relevant_skills": [
+                s.get("skill_id", s.get("name", "unknown")) for s in relevant_skills
+            ],
             "session_context_count": len(session_context),
             "active_memory_items": len(active_memory_context.get("memories", [])),
             "has_active_goal": goal_context.get("has_active_goal", False),
@@ -144,7 +221,11 @@ class HermesAgent(BaseAgent):
         if self._evolution_engine:
             await self._evolution_engine.on_task_complete(
                 agent_id=self.agent_id,
-                task={"task_id": task.task_id, "description": description, "type": task.task_type.value},
+                task={
+                    "task_id": task.task_id,
+                    "description": description,
+                    "type": task.task_type.value,
+                },
                 result={"status": "completed", "output": result["output"]},
                 feedback=input_data.get("feedback"),
             )
@@ -160,7 +241,99 @@ class HermesAgent(BaseAgent):
         self._record_session(task, result)
         return result
 
-    def write_todos(self, task_description: str) -> List[TodoItem]:
+    def delegate_task_background(
+        self, description: str, task_type: AgentType | None = None, input_data: dict | None = None
+    ) -> str:
+        """后台异步子代理委托（HermesAgent v0.17.0 delegate_task background 特性）
+
+        不阻塞当前协程：将任务提交到后台 asyncio 任务，立即返回 background_task_id。
+        调用方随后通过 ``get_background_result(bg_id)`` 异步获取结果，支持 watch 模式。
+
+        注意：后台任务会在当前事件循环中运行；若需跨进程/跨重启持久化，
+        请结合 external_task_store / 调度器使用。
+        """
+        bg_id = f"bg_{uuid.uuid4().hex[:12]}"
+        effective_type = task_type or AgentType.GENERAL
+
+        async def _run():
+            try:
+                return await self.delegate_task(effective_type, description, input_data)
+            except Exception as exc:  # noqa: BLE001 - 后台任务异常需隔离，不波及主流程
+                self._logger.error(
+                    "后台子代理任务异常", bg_id=bg_id, error=str(exc)
+                )
+                return {"bg_id": bg_id, "status": "failed", "error": str(exc)}
+
+        task = asyncio.ensure_future(_run())
+        self._background_tasks[bg_id] = task
+        self._logger.info("后台子代理任务已提交", bg_id=bg_id, description=description)
+        return bg_id
+
+    def _store_background_result(self, bg_id: str, result: dict[str, Any]) -> None:
+        """写入后台结果并维护 LRU 顺序，超过上限则淘汰最久结果（O2）"""
+        # 若已存在，先移除旧条目以保证 LRU 顺序正确
+        self._background_results.pop(bg_id, None)
+        self._background_results[bg_id] = result
+        while len(self._background_results) > self._max_background_results:
+            old_id, _ = self._background_results.popitem(last=False)
+            self._logger.debug("后台结果缓存达到上限，淘汰最久结果", bg_id=old_id)
+
+    def _get_background_result(self, bg_id: str) -> dict[str, Any] | None:
+        """读取后台结果，命中即移动到末尾标记为最近访问（LRU）"""
+        if bg_id not in self._background_results:
+            return None
+        result = self._background_results.pop(bg_id)
+        self._background_results[bg_id] = result
+        return result
+
+    async def get_background_result(
+        self, background_task_id: str, wait: bool = True, timeout: float | None = None
+    ) -> dict[str, Any] | None:
+        """获取后台子代理任务结果
+
+        wait=True 时等待任务完成（可选 timeout 秒）；False 时仅返回已完成结果或 None。
+        任务完成后结果从活跃表移至完成表（OrderedDict LRU），避免内存无限增长。
+        """
+        task = self._background_tasks.get(background_task_id)
+        if task is None:
+            return self._get_background_result(background_task_id)
+
+        if not wait:
+            if task.done():
+                result = task.result()
+                self._store_background_result(background_task_id, result)
+                self._background_tasks.pop(background_task_id, None)
+                return result
+            return None
+
+        try:
+            if timeout is not None:
+                result = await asyncio.wait_for(asyncio.shield(task), timeout=timeout)
+            else:
+                result = await task
+        except asyncio.TimeoutError:
+            self._logger.warning(
+                "等待后台子代理结果超时", bg_id=background_task_id, timeout=timeout
+            )
+            return None
+
+        self._store_background_result(background_task_id, result)
+        self._background_tasks.pop(background_task_id, None)
+        return result
+
+    def list_background_tasks(self) -> list[dict[str, Any]]:
+        """列出当前活跃/已完成后台子代理任务概要"""
+        active = [
+            {"bg_id": bid, "status": "running" if not t.done() else "done"}
+            for bid, t in self._background_tasks.items()
+        ]
+        done = [
+            {"bg_id": bid, "status": "completed"}
+            for bid in self._background_results.keys()
+        ]
+        return active + done
+
+    def write_todos(self, task_description: str) -> list[TodoItem]:
         """DeepAgents 风格的任务分解工具"""
         todos = []
         lower = task_description.lower()
@@ -187,8 +360,14 @@ class HermesAgent(BaseAgent):
         self._logger.info("任务分解完成", task=task_description, todo_count=len(todos))
         return todos
 
-    async def delegate_task(self, task_type: AgentType, description: str, input_data: Optional[Dict] = None) -> Optional[AgentResult]:
-        """子代理委派工具"""
+    async def delegate_task(
+        self, task_type: AgentType, description: str, input_data: dict | None = None,
+        dispatch_depth: int = 0,
+    ) -> AgentResult | None:
+        """子代理委派工具
+
+        dispatch_depth: 当前委派深度，透传给调度器以执行递归深度上限保护。
+        """
         if not self._dispatcher:
             self._logger.warning("调度器未初始化，无法委派任务")
             return None
@@ -202,16 +381,18 @@ class HermesAgent(BaseAgent):
         )
 
         self._logger.info("委派子任务", task_type=task_type.value, description=description)
-        result = await self._dispatcher.dispatch(sub_task)
+        result = await self._dispatcher.dispatch(sub_task, depth=dispatch_depth + 1)
         return result
 
-    async def search_sessions(self, query: str, limit: int = 5) -> List[Dict[str, Any]]:
+    async def search_sessions(self, query: str, limit: int = 5) -> list[dict[str, Any]]:
         """搜索历史会话记录"""
         if self._evolution_engine:
-            return await self._evolution_engine.search_sessions(query, agent_id=self.agent_id, limit=limit)
+            return await self._evolution_engine.search_sessions(
+                query, agent_id=self.agent_id, limit=limit
+            )
         return []
 
-    def get_todos(self) -> List[TodoItem]:
+    def get_todos(self) -> list[TodoItem]:
         """获取当前待办事项列表"""
         return self._todos
 
@@ -224,34 +405,37 @@ class HermesAgent(BaseAgent):
         return False
 
     def _record_session(self, task: TaskDefinition, result: Any) -> None:
-        """记录会话到历史"""
+        """记录会话到历史（超出上限时丢弃最旧记录，避免无限增长，O3）"""
         self._session_records.append({
             "task_id": task.task_id,
             "description": task.description,
             "result_summary": str(result)[:200] if result else "",
             "timestamp": datetime.now(timezone.utc).isoformat(),
         })
+        if len(self._session_records) > self._max_session_records:
+            # 丢弃最旧的记录，保留最新的 _max_session_records 条
+            del self._session_records[: len(self._session_records) - self._max_session_records]
 
-    async def set_goal(self, description: str, max_turns: int = 50) -> Optional[Any]:
+    async def set_goal(self, description: str, max_turns: int = 50) -> Any | None:
         """设置目标（/goal 命令）"""
         if not self._goal_manager:
             self._logger.warning("目标管理器未启用")
             return None
         return self._goal_manager.set_goal(description, max_turns=max_turns)
 
-    async def advance_goal(self) -> Dict[str, Any]:
+    async def advance_goal(self) -> dict[str, Any]:
         """推进目标轮次"""
         if not self._goal_manager:
             return {"status": "no_goal", "message": "目标管理器未启用"}
         return self._goal_manager.advance_turn()
 
-    async def complete_goal(self, goal_id: Optional[str] = None) -> bool:
+    async def complete_goal(self, goal_id: str | None = None) -> bool:
         """完成目标"""
         if not self._goal_manager:
             return False
         return self._goal_manager.complete_goal(goal_id)
 
-    async def claim_kanban_task(self, board_id: str) -> Optional[Any]:
+    async def claim_kanban_task(self, board_id: str) -> Any | None:
         """从 Kanban 看板认领任务"""
         if not self._kanban_manager:
             self._logger.warning("Kanban 管理器未启用")

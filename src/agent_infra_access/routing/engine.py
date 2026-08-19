@@ -1,12 +1,15 @@
 from abc import ABC, abstractmethod
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
-from .router import BaseRouter, RoutingDecision
 from ..converters.registry import get_converter
-from ..models import Message, User, ChannelType, MessageRole, Session
+from ..models import ChannelType, Message, Session, User
 from ..session.manager import SessionManager
 from ..session.message_store import MessageStore
+from .router import BaseRouter
+
+if TYPE_CHECKING:
+    from ..rollout.canary import CanaryController
 
 
 class DownstreamService(ABC):
@@ -26,12 +29,14 @@ class RoutingEngine:
         router: BaseRouter,
         downstream: DownstreamService,
         session_manager: SessionManager,
-        message_store: MessageStore
+        message_store: MessageStore,
+        canary: "CanaryController | None" = None
     ):
         self.router = router
         self.downstream = downstream
         self.session_manager = session_manager
         self.message_store = message_store
+        self.canary = canary
 
     async def process_channel_message(
         self,
@@ -67,6 +72,13 @@ class RoutingEngine:
             channel_type=channel_type,
             channel_id=channel_id
         )
+
+        if self.canary is not None:
+            from ..rollout.canary import CanaryStatus
+
+            if self.canary.status == CanaryStatus.RUNNING:
+                variant = self.canary.route(user.id)
+                routing_decision.metadata["canary_variant"] = variant
 
         response_message = await self.downstream.process_message(
             message=internal_message,

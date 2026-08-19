@@ -3,14 +3,20 @@
 提供 Agent 管理、会话管理、技能市场、系统监控等 RESTful API
 """
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Security
 from fastapi.security import APIKeyHeader
 
 from agent_infra_access.integration import AccessIntegrationManager
 
-router = APIRouter(prefix="/api", tags=["管理后台"])
+from .deps import require_admin
+
+router = APIRouter(
+    prefix="/api",
+    tags=["管理后台"],
+    dependencies=[Depends(require_admin)],
+)
 
 _api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
 
@@ -23,7 +29,7 @@ async def verify_admin_api_key(api_key: str = Security(_api_key_header)) -> str:
     return api_key
 
 
-def success_response(data: Any = None, message: str = "success") -> Dict[str, Any]:
+def success_response(data: Any = None, message: str = "success") -> dict[str, Any]:
     """统一成功响应格式"""
     return {"code": 0, "data": data, "message": message}
 
@@ -214,7 +220,7 @@ async def get_session_messages(
 @router.post("/sessions/{session_id}/messages")
 async def send_session_message(
     session_id: str,
-    message_data: Dict[str, Any],
+    message_data: dict[str, Any],
     integration: AccessIntegrationManager = Depends(get_integration_manager)
 ):
     """向会话发送消息"""
@@ -341,14 +347,14 @@ async def get_user_permissions(
 @router.post("/permissions/users/{user_id}/roles")
 async def assign_user_role(
     user_id: str,
-    role_data: Dict[str, Any],
+    role_data: dict[str, Any],
     integration: AccessIntegrationManager = Depends(get_integration_manager)
 ):
     """分配用户角色"""
     role = role_data.get("role")
     if not role:
         raise HTTPException(status_code=400, detail="角色名称不能为空")
-    
+
     success = integration.permission_checker._rbac.update_user_roles(user_id, [role])
     if success:
         return success_response(message=f"用户 {user_id} 已分配角色 {role}")
@@ -358,16 +364,16 @@ async def assign_user_role(
 
 @router.post("/permissions/check")
 async def check_permission(
-    check_data: Dict[str, Any],
+    check_data: dict[str, Any],
     integration: AccessIntegrationManager = Depends(get_integration_manager)
 ):
     """检查权限"""
     user_id = check_data.get("user_id")
     permission = check_data.get("permission")
-    
+
     if not user_id or not permission:
         raise HTTPException(status_code=400, detail="缺少必要参数")
-    
+
     has_permission = integration.check_permission(user_id, permission)
     return success_response({
         "user_id": user_id,

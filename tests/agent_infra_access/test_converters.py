@@ -1,13 +1,12 @@
-import pytest
 from uuid import uuid4
 
-from src.agent_infra_access.models import User, ChannelType
+from src.agent_infra_access.converters.cli import CLIConverter
+from src.agent_infra_access.converters.discord import DiscordConverter
 from src.agent_infra_access.converters.registry import get_converter
-from src.agent_infra_access.converters.web_portal import WebPortalMessage, WebPortalConverter
-from src.agent_infra_access.converters.rest_api import RestAPIMessage, RestAPIConverter
-from src.agent_infra_access.converters.slack import SlackMessage, SlackConverter
-from src.agent_infra_access.converters.discord import DiscordMessage, DiscordConverter
-from src.agent_infra_access.converters.cli import CLIMessage, CLIConverter
+from src.agent_infra_access.converters.rest_api import RestAPIConverter
+from src.agent_infra_access.converters.slack import SlackConverter, SlackMessage
+from src.agent_infra_access.converters.web_portal import WebPortalConverter, WebPortalMessage
+from src.agent_infra_access.models import ChannelType, User
 
 
 class TestConverters:

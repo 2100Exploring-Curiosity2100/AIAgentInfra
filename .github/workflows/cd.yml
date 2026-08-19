@@ -1,0 +1,105 @@
+# 持续部署：推送 v* 标签触发 — 构建镜像推送 ghcr → 金丝雀发布 → 全量
+name: CD
+
+on:
+  push:
+    tags: ["v*"]
+
+env:
+  REGISTRY: ghcr.io
+  # github.repository 形如 <owner>/<repo>，镜像名与之保持一致
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 登录 GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          # 默认 GITHUB_TOKEN 即可推送本仓库 packages；跨仓库时改用 secrets.GHCR_TOKEN
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 构建并推送镜像
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.ref_name }}
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
+
+  deploy-canary:
+    runs-on: ubuntu-latest
+    needs: build-and-push
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 配置 kubeconfig（占位：集群凭据放入 secrets.KUBE_CONFIG）
+        run: |
+          mkdir -p ~/.kube
+          echo "${{ secrets.KUBE_CONFIG }}" > ~/.kube/config
+
+      - name: 应用 K8s 清单
+        run: |
+          kubectl apply -f k8s/configmap.yaml
+          kubectl apply -f k8s/deployment.yaml
+          kubectl apply -f k8s/service.yaml
+          kubectl apply -f k8s/hpa.yaml
+
+      # 金丝雀阶段：ingress.yaml 中的 canary Ingress 携带
+      # nginx.ingress.kubernetes.io/canary-weight: "10"，先切 10% 流量到新版本
+      - name: 金丝雀发布（10% 流量）
+        run: |
+          kubectl set image deployment/agent-infra \
+            agent-infra=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.ref_name }} \
+            -n agent-infra
+          kubectl apply -f k8s/ingress.yaml
+
+      # 占位步骤：实际生产中应在此接入指标检查（Prometheus 错误率/P95 延迟），
+      # 健康则继续，异常则 kubectl rollout undo 回滚
+      - name: 金丝雀观察期（占位）
+        run: |
+          echo "观察金丝雀指标（错误率 < 5%、P95 延迟达标）..."
+          sleep 60
+
+      # 占位步骤：金丝雀指标判定（将来接入 Prometheus 查询 API）。
+      # 判定条件（任一不达标即触发自动回滚 kubectl rollout undo deployment/agent-infra）：
+      #   1. LLM 调用错误率 > 2%（agent_infra:llm_error_rate）
+      #   2. 请求 P95 延迟 > 5s（histogram_quantile(0.95, http_request_duration_seconds_bucket)）
+      #   3. 工作流失败率 > 1%（agent_infra:workflow_failure_rate）
+      # 告警规则定义见 k8s/monitoring-alerts.yaml（PrometheusRule）
+      - name: 金丝雀指标检查（占位）
+        run: |
+          echo "查询 Prometheus 判定金丝雀健康度（错误率/P95/失败率）——当前为占位，直接通过"
+          echo "若指标不达标：kubectl rollout undo deployment/agent-infra -n agent-infra 并删除金丝雀 Ingress"
+
+  promote:
+    runs-on: ubuntu-latest
+    needs: deploy-canary
+    # 全量阶段建议绑定 GitHub Environment 人工审批门禁
+    environment: production
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 配置 kubeconfig（占位）
+        run: |
+          mkdir -p ~/.kube
+          echo "${{ secrets.KUBE_CONFIG }}" > ~/.kube/config
+
+      # 全量：删除金丝雀 Ingress（或将 canary-weight 调为 100 后再清理），
+      # 主 Deployment 已运行新版本镜像，全部流量回归主链路
+      - name: 全量发布
+        run: |
+          kubectl delete ingress agent-infra-canary -n agent-infra --ignore-not-found
+          kubectl rollout status deployment/agent-infra -n agent-infra --timeout=300s

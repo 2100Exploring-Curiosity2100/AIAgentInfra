@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from typing import Any, Dict, List
+from typing import Any
 
 from ..models import ToolDefinition, ToolParameter
 
@@ -23,7 +23,7 @@ class BaseTool(ABC):
         ...
 
     @property
-    def parameters(self) -> List[ToolParameter]:
+    def parameters(self) -> list[ToolParameter]:
         """工具参数列表"""
         return []
 
@@ -50,6 +50,6 @@ class BaseTool(ABC):
         """获取工具定义"""
         return self._definition
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """转换为字典"""
         return self._definition.model_dump()

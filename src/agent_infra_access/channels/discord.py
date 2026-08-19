@@ -1,5 +1,5 @@
-import structlog
 import discord
+import structlog
 from discord.ext import commands
 
 from agent_infra_access.config import Settings

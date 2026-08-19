@@ -1,5 +1,5 @@
 import json
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import structlog
 
@@ -9,8 +9,8 @@ logger = structlog.get_logger(__name__)
 class ExperienceStore:
     """经验存储，记录 Agent 的执行经验，支持内存存储和可选持久化"""
 
-    def __init__(self, max_experiences: int = 1000, persist_path: Optional[str] = None):
-        self._experiences: Dict[str, List[Dict[str, Any]]] = {}
+    def __init__(self, max_experiences: int = 1000, persist_path: str | None = None):
+        self._experiences: dict[str, list[dict[str, Any]]] = {}
         self._max_experiences = max_experiences
         self._persist_path = persist_path
         self._logger = logger.bind(component="ExperienceStore")
@@ -18,9 +18,9 @@ class ExperienceStore:
     async def record(
         self,
         agent_id: str,
-        task: Dict[str, Any],
-        result: Dict[str, Any],
-        feedback: Optional[Dict[str, Any]] = None,
+        task: dict[str, Any],
+        result: dict[str, Any],
+        feedback: dict[str, Any] | None = None,
     ) -> None:
         """记录一条执行经验"""
         experience = {
@@ -43,7 +43,7 @@ class ExperienceStore:
         if self._persist_path:
             await self._persist()
 
-    async def get_experiences(self, agent_id: str, limit: int = 50) -> List[Dict[str, Any]]:
+    async def get_experiences(self, agent_id: str, limit: int = 50) -> list[dict[str, Any]]:
         """获取指定 Agent 的历史经验"""
         experiences = self._experiences.get(agent_id, [])
         return experiences[-limit:]

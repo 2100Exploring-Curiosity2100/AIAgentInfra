@@ -1,5 +1,4 @@
 import asyncio
-from typing import List, Optional
 
 import structlog
 
@@ -19,10 +18,15 @@ logger = structlog.get_logger(__name__)
 class SubAgentDispatcher:
     """子 Agent 调度器，根据任务类型路由到合适的子 Agent"""
 
-    def __init__(self, settings: Optional[AgentSettings] = None, evolution_engine=None):
+    def __init__(self, settings: AgentSettings | None = None, evolution_engine=None):
         self._settings = settings or AgentSettings()
         self._evolution_engine = evolution_engine
-        self._registry = AgentRegistry(settings=self._settings, evolution_engine=self._evolution_engine)
+        self._registry = AgentRegistry(
+            settings=self._settings, evolution_engine=self._evolution_engine
+        )
+        # 委派递归深度上限（防止 HERMES 子代理链式委派自身造成无限递归 / 资源爆炸）
+        # 从 AgentSettings.MAX_DISPATCH_DEPTH 读取，支持配置化（O14）
+        self._max_dispatch_depth = max(1, self._settings.MAX_DISPATCH_DEPTH)
         self._setup_default_agents()
         self._logger = logger.bind(component="SubAgentDispatcher")
 
@@ -34,8 +38,27 @@ class SubAgentDispatcher:
         self._registry.register(DataAgent, AgentType.DATA)
         self._registry.register(HermesAgent, AgentType.HERMES)
 
-    async def dispatch(self, task: TaskDefinition) -> AgentResult:
-        """将任务路由到合适的子 Agent 执行"""
+    async def dispatch(
+        self, task: TaskDefinition, depth: int = 0
+    ) -> AgentResult:
+        """将任务路由到合适的子 Agent 执行
+
+        depth: 当前委派深度。超过配置的上限（self._max_dispatch_depth）时拒绝执行，
+        防止 HERMES 子代理链式委派自身造成无限递归 / 资源爆炸。
+        """
+        if depth > self._max_dispatch_depth:
+            self._logger.error(
+                "委派深度超限，拒绝执行",
+                task_id=task.task_id,
+                depth=depth,
+                max_depth=self._max_dispatch_depth,
+            )
+            return AgentResult(
+                agent_id="dispatcher",
+                task_id=task.task_id,
+                status="failed",
+                error=f"委派深度超过上限（{self._max_dispatch_depth}），拒绝递归委派",
+            )
         agent = self._select_agent(task.task_type)
         if agent is None:
             self._logger.error("无法找到匹配的 Agent", task_type=task.task_type.value)
@@ -65,7 +88,7 @@ class SubAgentDispatcher:
                 error=str(e),
             )
 
-    async def dispatch_parallel(self, tasks: List[TaskDefinition]) -> List[AgentResult]:
+    async def dispatch_parallel(self, tasks: list[TaskDefinition]) -> list[AgentResult]:
         """并行调度多个任务"""
         self._logger.info("并行调度任务", count=len(tasks))
         results = await asyncio.gather(
@@ -85,6 +108,6 @@ class SubAgentDispatcher:
                 processed_results.append(r)
         return processed_results
 
-    def _select_agent(self, task_type: AgentType) -> Optional[BaseAgent]:
+    def _select_agent(self, task_type: AgentType) -> BaseAgent | None:
         """根据任务类型选择 Agent"""
         return self._registry.get(task_type)

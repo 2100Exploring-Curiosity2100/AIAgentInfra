@@ -3,7 +3,7 @@
 提供 WebSocket 连接管理、消息广播和流式输出支持
 """
 import asyncio
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import structlog
 from fastapi import WebSocket
@@ -15,11 +15,13 @@ class ConnectionManager:
     """WebSocket 连接管理器"""
 
     def __init__(self):
-        self._active_connections: Dict[str, List[WebSocket]] = {}
-        self._connection_metadata: Dict[str, Dict[str, Any]] = {}
+        self._active_connections: dict[str, list[WebSocket]] = {}
+        self._connection_metadata: dict[str, dict[str, Any]] = {}
         self._logger = logger.bind(component="ConnectionManager")
 
-    async def connect(self, websocket: WebSocket, session_id: str, user_id: Optional[str] = None) -> None:
+    async def connect(
+        self, websocket: WebSocket, session_id: str, user_id: str | None = None
+    ) -> None:
         """连接 WebSocket
 
         Args:
@@ -63,7 +65,7 @@ class ConnectionManager:
 
         self._logger.info("WebSocket 连接已断开", session_id=session_id)
 
-    async def send_to_session(self, session_id: str, message: Dict[str, Any]) -> None:
+    async def send_to_session(self, session_id: str, message: dict[str, Any]) -> None:
         """向指定会话发送消息
 
         Args:
@@ -84,7 +86,7 @@ class ConnectionManager:
         for conn in disconnected:
             self.disconnect(conn, session_id)
 
-    async def send_to_user(self, user_id: str, message: Dict[str, Any]) -> None:
+    async def send_to_user(self, user_id: str, message: dict[str, Any]) -> None:
         """向指定用户的所有会话发送消息
 
         Args:
@@ -100,7 +102,7 @@ class ConnectionManager:
                     except Exception as e:
                         self._logger.warning("发送消息给用户失败", user_id=user_id, error=str(e))
 
-    async def broadcast(self, message: Dict[str, Any]) -> None:
+    async def broadcast(self, message: dict[str, Any]) -> None:
         """广播消息到所有连接
 
         Args:
@@ -109,7 +111,7 @@ class ConnectionManager:
         for session_id in list(self._active_connections.keys()):
             await self.send_to_session(session_id, message)
 
-    def get_active_sessions(self) -> List[str]:
+    def get_active_sessions(self) -> list[str]:
         """获取所有活跃会话ID
 
         Returns:
@@ -142,7 +144,7 @@ class StreamingOutput:
 
     def __init__(self, manager: ConnectionManager):
         self._manager = manager
-        self._active_streams: Dict[str, bool] = {}
+        self._active_streams: dict[str, bool] = {}
         self._lock = asyncio.Lock()
         self._logger = logger.bind(component="StreamingOutput")
 

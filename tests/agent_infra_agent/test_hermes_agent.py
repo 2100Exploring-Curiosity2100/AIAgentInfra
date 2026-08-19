@@ -1,9 +1,14 @@
+
 import pytest
-from unittest.mock import AsyncMock, MagicMock, patch
 
 try:
+    from agent_infra_agent.models import (
+        AgentType,
+        HermesAgentConfig,
+        TaskDefinition,
+        TodoStatus,
+    )
     from agent_infra_agent.sub_agents.hermes_agent import HermesAgent
-    from agent_infra_agent.models import AgentType, TaskDefinition, HermesAgentConfig, TodoItem, TodoStatus
     AGENT_AVAILABLE = True
 except ImportError:
     AGENT_AVAILABLE = False

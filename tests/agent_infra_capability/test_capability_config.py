@@ -1,22 +1,25 @@
 import pytest
 
 from agent_infra_capability.config import CapabilitySettings
-from agent_infra_capability.tools.registry import ToolRegistry
-from agent_infra_capability.tools.builtin.file_ops import FileReadTool, FileWriteTool
+from agent_infra_capability.memory.manager import MemoryManager
+from agent_infra_capability.memory.short_term import ShortTermMemory
+from agent_infra_capability.models import (
+    MemoryItem,
+    MemoryType,
+    RAGChunk,
+    RAGDocument,
+    SkillDefinition,
+)
+from agent_infra_capability.observability.elk_adapter import ELKAdapter
+from agent_infra_capability.observability.grafana_config import GrafanaConfig
+from agent_infra_capability.observability.prometheus_exporter import PrometheusExporter
+from agent_infra_capability.rag.injector import ContextInjector
+from agent_infra_capability.rag.processor import DocumentProcessor
+from agent_infra_capability.skills.registry import SkillRegistry
+from agent_infra_capability.tools.builtin.file_ops import FileReadTool
 from agent_infra_capability.tools.builtin.search import SearchTool
 from agent_infra_capability.tools.mcp_adapter import register_mcp_tool
-from agent_infra_capability.memory.short_term import ShortTermMemory
-from agent_infra_capability.memory.manager import MemoryManager
-from agent_infra_capability.models import MemoryItem, MemoryType
-from agent_infra_capability.skills.registry import SkillRegistry
-from agent_infra_capability.models import SkillDefinition, SkillSource
-from agent_infra_capability.rag.processor import DocumentProcessor
-from agent_infra_capability.rag.injector import ContextInjector
-from agent_infra_capability.rag.pipeline import EmbeddingPipeline
-from agent_infra_capability.models import RAGDocument, RAGChunk
-from agent_infra_capability.observability.prometheus_exporter import PrometheusExporter
-from agent_infra_capability.observability.grafana_config import GrafanaConfig
-from agent_infra_capability.observability.elk_adapter import ELKAdapter
+from agent_infra_capability.tools.registry import ToolRegistry
 
 
 class TestCapabilitySettings:
@@ -186,7 +189,9 @@ class TestSkillRegistry:
 
     def test_search(self):
         registry = SkillRegistry()
-        registry.register(SkillDefinition(name="web_search", description="网络搜索", tags=["search"]))
+        registry.register(
+            SkillDefinition(name="web_search", description="网络搜索", tags=["search"])
+        )
         results = registry.search("search")
         assert len(results) >= 1
 

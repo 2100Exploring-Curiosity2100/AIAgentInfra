@@ -1,5 +1,5 @@
-from typing import Any, Dict, Optional
 import hashlib
+from typing import Any
 
 import structlog
 
@@ -10,8 +10,8 @@ from .workflows.simple_linear import create_simple_linear_workflow
 
 try:
     from agent_infra_agent.models import AgentType, TaskDefinition
-    from agent_infra_agent.sub_agents.dispatcher import SubAgentDispatcher
     from agent_infra_agent.pbc.workflow import PBCWorkflow
+    from agent_infra_agent.sub_agents.dispatcher import SubAgentDispatcher
     _AGENT_LAYER_AVAILABLE = True
 except ImportError:
     _AGENT_LAYER_AVAILABLE = False
@@ -19,12 +19,25 @@ except ImportError:
 logger = structlog.get_logger(__name__)
 
 
+def _action_value(action: Any) -> str:
+    """提取拦截动作的字符串值（兼容枚举与字符串）"""
+    return str(getattr(action, "value", action))
+
+
 class OrchestrationService(DownstreamService):
-    def __init__(self, use_agent_layer: bool = True):
+    def __init__(
+        self,
+        use_agent_layer: bool = True,
+        interceptor: Any | None = None,
+        guardrails: Any | None = None,
+    ):
         self._use_agent_layer = use_agent_layer
+        # 确定性拦截器与 AI 安全围栏（可选注入，默认 None 时行为完全不变）
+        self._interceptor = interceptor
+        self._guardrails = guardrails
         self._workflow = create_simple_linear_workflow().compile()
-        self._dispatcher: Optional["SubAgentDispatcher"] = None
-        self._pbc_workflow: Optional["PBCWorkflow"] = None
+        self._dispatcher: SubAgentDispatcher | None = None
+        self._pbc_workflow: PBCWorkflow | None = None
         if use_agent_layer and _AGENT_LAYER_AVAILABLE:
             try:
                 self._dispatcher = SubAgentDispatcher()
@@ -36,10 +49,6 @@ class OrchestrationService(DownstreamService):
 
     def _determine_agent_type(self, agent_id: str, message: Message) -> "AgentType":
         """根据 agent_id 和消息内容确定任务类型"""
-        if not self._use_agent_layer:
-            from agent_infra_agent.models import AgentType
-            return AgentType.GENERAL
-
         agent_id_lower = agent_id.lower()
         content_lower = message.content.lower()
         if "research" in agent_id_lower or "研究" in content_lower:
@@ -62,24 +71,109 @@ class OrchestrationService(DownstreamService):
         self,
         message: Message,
         agent_id: str,
-        metadata: Dict[str, Any]
+        metadata: dict[str, Any]
     ) -> Message:
+        # 钩子采用 getattr 防御读取：兼容外部替换 __init__ 的场景（如测试 mock）
+        interceptor = getattr(self, "_interceptor", None)
+        guardrails = getattr(self, "_guardrails", None)
+        # 前置确定性拦截：deny/fallback/review 直接返回确定性响应，不进入 AI 处理
+        # 防护层自身异常一律隔离，不得让安全钩子的内部错误变成整体请求失败
+        if interceptor is not None:
+            try:
+                pre_decision = await interceptor.pre_check(
+                    {"content": message.content, "agent_id": agent_id, "metadata": metadata}
+                )
+                if pre_decision.action != "allow":
+                    logger.warning(
+                        "前置确定性拦截命中",
+                        action=_action_value(pre_decision.action),
+                        reason=pre_decision.reason,
+                    )
+                    return self._build_intercepted_response(
+                        message, agent_id, metadata, pre_decision
+                    )
+            except Exception as e:
+                logger.error("前置确定性拦截执行异常，按放行继续处理", error=str(e))
+
         if self._use_agent_layer and self._dispatcher is not None:
-            return await self._process_with_agent_layer(message, agent_id, metadata)
+            response = await self._process_with_agent_layer(message, agent_id, metadata)
         else:
-            return await self._process_with_workflow(message, agent_id, metadata)
+            response = await self._process_with_workflow(message, agent_id, metadata)
+
+        # 出向安全围栏：输出过滤（净化/脱敏）→ 合规审查；异常时保留原始响应
+        if guardrails is not None:
+            original_content = response.content
+            try:
+                outbound = await guardrails.check_outbound(response.content)
+                response.content = outbound.text
+                if not outbound.allowed:
+                    logger.warning("出向安全围栏拦截", violations=outbound.violations)
+                    response.content = "响应内容未通过安全审查，已被拦截。"
+                    response.metadata["guardrail_blocked"] = True
+                    response.metadata["guardrail_violations"] = list(outbound.violations)
+            except Exception as e:
+                response.content = original_content
+                logger.error("出向安全围栏执行异常，保留原始响应", error=str(e))
+
+        # 后置确定性复核：不通过则替换为确定性兜底响应；异常时按通过处理
+        if interceptor is not None:
+            try:
+                post_decision = await interceptor.post_check(response.content)
+                if post_decision.action in ("deny", "fallback"):
+                    logger.warning(
+                        "后置确定性复核不通过，启用兜底响应",
+                        action=_action_value(post_decision.action),
+                        reason=post_decision.reason,
+                    )
+                    response.content = (
+                        post_decision.fallback_response
+                        or "AI 输出未通过确定性复核，已启用兜底响应。"
+                    )
+                    response.metadata["post_check_action"] = _action_value(post_decision.action)
+                    response.metadata["decision_chain"] = list(post_decision.decision_chain)
+            except Exception as e:
+                logger.error("后置确定性复核执行异常，按通过处理", error=str(e))
+        return response
+
+    def _build_intercepted_response(
+        self,
+        message: Message,
+        agent_id: str,
+        metadata: dict[str, Any],
+        decision: Any,
+    ) -> Message:
+        """根据前置拦截决策构造确定性响应"""
+        if decision.action == "review":
+            content = "该请求需要人工审核，已转交人工处理。"
+        else:
+            content = decision.fallback_response or "该请求已被确定性规则拦截。"
+        return Message(
+            session_id=message.session_id,
+            role=MessageRole.ASSISTANT,
+            content=content,
+            metadata={
+                "agent_id": agent_id,
+                "intercepted": True,
+                "intercept_action": _action_value(decision.action),
+                "intercept_reason": decision.reason,
+                "decision_chain": list(decision.decision_chain),
+                **metadata,
+            },
+        )
 
     async def _process_with_agent_layer(
         self,
         message: Message,
         agent_id: str,
-        metadata: Dict[str, Any]
+        metadata: dict[str, Any]
     ) -> Message:
         """通过 Agent 层处理消息"""
         if self._should_use_pbc(agent_id, message) and self._pbc_workflow is not None:
             try:
                 plan = await self._pbc_workflow.execute(message.content)
-                response_content = f"PBC 工作流执行完成。计划ID: {plan.plan_id}，状态: {plan.status}\n"
+                response_content = (
+                    f"PBC 工作流执行完成。计划ID: {plan.plan_id}，状态: {plan.status}\n"
+                )
                 for task in plan.subtasks:
                     response_content += f"  - {task.description}: {task.status.value}\n"
                 return Message(
@@ -129,7 +223,7 @@ class OrchestrationService(DownstreamService):
         self,
         message: Message,
         agent_id: str,
-        metadata: Dict[str, Any]
+        metadata: dict[str, Any]
     ) -> Message:
         """通过简单工作流处理消息（向后兼容）"""
         workflow_state = {

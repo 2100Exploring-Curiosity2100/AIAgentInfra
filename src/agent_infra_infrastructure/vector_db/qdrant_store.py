@@ -1,4 +1,4 @@
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import structlog
 
@@ -23,7 +23,7 @@ class QdrantVectorStore(BaseVectorStore):
             raise ImportError("qdrant_client 未安装，请运行 pip install qdrant-client")
 
         self.config = config
-        client_kwargs: Dict[str, Any] = {}
+        client_kwargs: dict[str, Any] = {}
         if config.connection_url:
             client_kwargs["url"] = config.connection_url
         self._client = QdrantClient(**client_kwargs)
@@ -45,7 +45,9 @@ class QdrantVectorStore(BaseVectorStore):
                 ),
             )
 
-    async def upsert(self, id: str, vector: List[float], metadata: Optional[Dict[str, Any]] = None) -> None:
+    async def upsert(
+        self, id: str, vector: list[float], metadata: dict[str, Any] | None = None
+    ) -> None:
         """插入或更新向量到 Qdrant"""
         self._client.upsert(
             collection_name=self.config.collection_name,
@@ -58,7 +60,7 @@ class QdrantVectorStore(BaseVectorStore):
             ],
         )
 
-    async def search(self, vector: List[float], top_k: int = 5) -> List[SearchResult]:
+    async def search(self, vector: list[float], top_k: int = 5) -> list[SearchResult]:
         """在 Qdrant 中搜索最相似的向量"""
         results = self._client.search(
             collection_name=self.config.collection_name,
@@ -74,7 +76,7 @@ class QdrantVectorStore(BaseVectorStore):
             for hit in results
         ]
 
-    async def delete(self, ids: List[str]) -> None:
+    async def delete(self, ids: list[str]) -> None:
         """从 Qdrant 中删除指定 ID 的向量"""
         from qdrant_client.models import PointIdsList
         self._client.delete(

@@ -1,4 +1,4 @@
-from typing import Optional
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -25,17 +25,17 @@ class CapabilitySettings(BaseSettings):
     RAG_CHUNK_OVERLAP: int = 64
     RAG_TOP_K: int = 5
 
-    REDIS_URL: Optional[str] = None
-    VECTOR_STORE_URL: Optional[str] = None
+    REDIS_URL: str | None = None
+    VECTOR_STORE_URL: str | None = None
 
     PROMETHEUS_PORT: int = 9090
-    ELASTICSEARCH_URL: Optional[str] = None
+    ELASTICSEARCH_URL: str | None = None
 
     CLAWHUB_API_URL: str = "https://api.openclaw.dev/clawhub/v1"
-    CLAWHUB_API_KEY: Optional[str] = None
+    CLAWHUB_API_KEY: str | None = None
 
-    LANGSMITH_API_KEY: Optional[str] = None
+    LANGSMITH_API_KEY: str | None = None
     LANGSMITH_PROJECT: str = "agent-infra-capability"
-    LANGFUSE_PUBLIC_KEY: Optional[str] = None
-    LANGFUSE_SECRET_KEY: Optional[str] = None
+    LANGFUSE_PUBLIC_KEY: str | None = None
+    LANGFUSE_SECRET_KEY: str | None = None
     LANGFUSE_HOST: str = "https://cloud.langfuse.com"

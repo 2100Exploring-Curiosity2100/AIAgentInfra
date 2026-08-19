@@ -1,13 +1,12 @@
-from typing import Optional
 
 import structlog
 
 from ..models import VectorDBConfig
 from .base import BaseVectorStore
-from .memory import InMemoryVectorStore
-from .qdrant_store import QdrantVectorStore
-from .milvus_store import MilvusVectorStore
 from .elasticsearch_store import ElasticsearchVectorStore
+from .memory import InMemoryVectorStore
+from .milvus_store import MilvusVectorStore
+from .qdrant_store import QdrantVectorStore
 
 logger = structlog.stdlib.get_logger(__name__)
 

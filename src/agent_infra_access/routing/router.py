@@ -1,10 +1,9 @@
 from abc import ABC, abstractmethod
 from typing import Any
-from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-from ..models import Message, User, ChannelType
+from ..models import ChannelType, Message, User
 
 
 class RoutingDecision(BaseModel):

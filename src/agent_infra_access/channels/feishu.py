@@ -1,10 +1,10 @@
 """飞书渠道适配器"""
-from typing import Any, Dict, Optional
+from typing import Any
 
 import structlog
 
-from agent_infra_access.routing.engine import RoutingEngine
 from agent_infra_access.models import ChannelType
+from agent_infra_access.routing.engine import RoutingEngine
 
 logger = structlog.get_logger(__name__)
 
@@ -28,7 +28,7 @@ class FeishuChannelAdapter:
         """停止飞书适配器"""
         self._logger.info("飞书适配器已停止")
 
-    async def handle_message(self, message_data: Dict[str, Any]) -> Dict[str, Any]:
+    async def handle_message(self, message_data: dict[str, Any]) -> dict[str, Any]:
         """处理飞书消息
 
         Args:
@@ -45,7 +45,9 @@ class FeishuChannelAdapter:
         if msg_type == "text":
             import json
             try:
-                content_data = json.loads(msg_content) if isinstance(msg_content, str) else msg_content
+                content_data = (
+                    json.loads(msg_content) if isinstance(msg_content, str) else msg_content
+                )
                 content = content_data.get("text", "")
             except (json.JSONDecodeError, AttributeError):
                 content = str(msg_content)

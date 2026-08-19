@@ -1,4 +1,3 @@
-from typing import List
 
 import structlog
 
@@ -10,7 +9,7 @@ logger = structlog.get_logger(__name__)
 class ContextInjector:
     """上下文注入器，将检索到的文档块格式化为提示上下文"""
 
-    def inject_context(self, query: str, retrieved_chunks: List[RAGChunk]) -> str:
+    def inject_context(self, query: str, retrieved_chunks: list[RAGChunk]) -> str:
         """将检索到的文档块格式化为上下文，注入到查询中"""
         if not retrieved_chunks:
             return query
@@ -25,6 +24,6 @@ class ContextInjector:
         logger.debug("上下文注入完成", chunk_count=len(retrieved_chunks))
         return result
 
-    def format_chunks(self, chunks: List[RAGChunk], separator: str = "\n---\n") -> str:
+    def format_chunks(self, chunks: list[RAGChunk], separator: str = "\n---\n") -> str:
         """将文档块格式化为纯文本"""
         return separator.join(chunk.content for chunk in chunks)

@@ -1,8 +1,8 @@
-from typing import Any, Dict, List
+from typing import Any
 
 import structlog
 
-from agent_infra_agent.models import PBCPlan, PBCTask, PBCTaskStatus
+from agent_infra_agent.models import PBCPlan, PBCTask
 
 logger = structlog.get_logger(__name__)
 
@@ -29,7 +29,7 @@ class Planner:
         )
         return plan
 
-    def _decompose(self, task_description: str) -> List[PBCTask]:
+    def _decompose(self, task_description: str) -> list[PBCTask]:
         """将任务分解为子任务"""
         lower_desc = task_description.lower()
 
@@ -54,7 +54,7 @@ class Planner:
 
         return subtasks
 
-    def _analyze_dependencies(self, subtasks: List[PBCTask]) -> Dict[str, Any]:
+    def _analyze_dependencies(self, subtasks: list[PBCTask]) -> dict[str, Any]:
         """分析子任务之间的依赖关系"""
         dependency_map = {}
         for i, subtask in enumerate(subtasks):

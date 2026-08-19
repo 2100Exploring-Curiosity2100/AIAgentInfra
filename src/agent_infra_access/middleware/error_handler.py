@@ -2,7 +2,7 @@
 
 提供全局异常捕获和统一错误响应格式
 """
-from typing import Any, Dict
+from typing import Any
 
 import structlog
 from fastapi import Request, status
@@ -12,7 +12,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 logger = structlog.get_logger(__name__)
 
 
-class AppException(Exception):
+class AppException(Exception):  # noqa: N818 公开异常基类，重命名会破坏对外兼容性
     """应用基础异常"""
 
     def __init__(
@@ -20,7 +20,7 @@ class AppException(Exception):
         message: str,
         status_code: int = status.HTTP_500_INTERNAL_SERVER_ERROR,
         error_code: str = "INTERNAL_ERROR",
-        details: Dict[str, Any] | None = None,
+        details: dict[str, Any] | None = None,
     ):
         self.message = message
         self.status_code = status_code
@@ -32,7 +32,7 @@ class AppException(Exception):
 class PermissionDeniedException(AppException):
     """权限拒绝异常"""
 
-    def __init__(self, message: str = "权限不足", details: Dict[str, Any] | None = None):
+    def __init__(self, message: str = "权限不足", details: dict[str, Any] | None = None):
         super().__init__(
             message=message,
             status_code=status.HTTP_403_FORBIDDEN,
@@ -44,7 +44,7 @@ class PermissionDeniedException(AppException):
 class ResourceNotFoundException(AppException):
     """资源未找到异常"""
 
-    def __init__(self, message: str = "资源未找到", details: Dict[str, Any] | None = None):
+    def __init__(self, message: str = "资源未找到", details: dict[str, Any] | None = None):
         super().__init__(
             message=message,
             status_code=status.HTTP_404_NOT_FOUND,
@@ -56,7 +56,7 @@ class ResourceNotFoundException(AppException):
 class ValidationException(AppException):
     """验证失败异常"""
 
-    def __init__(self, message: str = "参数验证失败", details: Dict[str, Any] | None = None):
+    def __init__(self, message: str = "参数验证失败", details: dict[str, Any] | None = None):
         super().__init__(
             message=message,
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -68,7 +68,7 @@ class ValidationException(AppException):
 class RateLimitExceededException(AppException):
     """限流超限异常"""
 
-    def __init__(self, message: str = "请求频率超限", details: Dict[str, Any] | None = None):
+    def __init__(self, message: str = "请求频率超限", details: dict[str, Any] | None = None):
         super().__init__(
             message=message,
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
